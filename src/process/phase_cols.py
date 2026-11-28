@@ -116,8 +116,16 @@ def compute(models, cols, metars, z_sfc):
     return cols
 
 
-def apply_phase_to_wx(wx, phase):
+def _snow_intensity(rate, snow_thr):
+    """Интензитет на снега по водното съдържание (mm/h): < 1.0 слаб, 1.0–2.5 умерен, > 2.5 силен
+    (практиката при измерване на водното съдържание; Rasmussen et al. 1999). Дъждът — по WMO."""
+    mod, heavy = snow_thr
+    return "-" if rate < mod else ("" if rate < heavy else "+")
+
+
+def apply_phase_to_wx(wx, phase, rate=None, snow_thr=None):
     """Заменя RA в групата на модела/nowcast-а с фазата: -SHRA → -SHSN и т.н.
+    При SN и зададен интензитет (mm/h) — интензитетът по праговете за сняг (snow_thr).
     Групи от METAR не се пипат (подават се с src M)."""
     if not wx or not phase or phase == "RA":
         return wx
@@ -128,6 +136,8 @@ def apply_phase_to_wx(wx, phase):
             body = g[1:] if inten else g
             desc = "TS" if body.startswith("TS") else ("SH" if body.startswith("SH") else "")
             if phase == "SN":
+                if snow_thr and rate is not None and rate == rate:      # rate == rate: не е NaN
+                    inten = _snow_intensity(rate, snow_thr)
                 g = f"{inten}{desc}SN"
             elif phase == "RASN":
                 g = f"{inten}{desc}RASN"

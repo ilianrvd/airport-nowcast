@@ -253,7 +253,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
         h = (ts - t0) / 3600
 
         # ===== СТОЙНОСТ =====
-        pv = _precip_vis(c.get("wx") if c.get("wx_src") != "M" else None, cfg)
+        pv = _precip_vis(c.get("wx_vis", c.get("wx")) if c.get("wx_src") != "M" else None, cfg)
         if k == 0 and v_m is not None:
             c["vis_m"], c["vis_src"], c["fog_w"] = int(v_m), "M", 0.0
         else:
