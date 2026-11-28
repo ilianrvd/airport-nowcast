@@ -94,9 +94,12 @@ def build(inp, icon, now, icaos):
         for col, p in zip(a["cols"], ph["cols"]):
             col["wx"], col["wx_src"], col["rate"] = p["wx"], p["src"], p["rate"]
         phase_cols(models, a["cols"], metars, S.AIRPORTS[icao]["elev_m"])
+        snow_thr = (S.PHENOMENON["snow_moderate"], S.PHENOMENON["snow_heavy"])
         for col in a["cols"]:
             if col.get("wx_src") != "M":
-                col["wx"] = apply_phase_to_wx(col["wx"], col.get("phase"))
+                # видимостта при валеж засега остава по класа за дъжд (решение 28.11)
+                col["wx_vis"] = apply_phase_to_wx(col["wx"], col.get("phase"))
+                col["wx"] = apply_phase_to_wx(col["wx"], col.get("phase"), col.get("rate"), snow_thr)
         fog = inp.get("fog")
         fog_ap = (fog or {}).get("airports", {}).get(icao)
         fog_ok = bool(fog and not fog.get("stale") and fog_ap and "error" not in fog_ap)
