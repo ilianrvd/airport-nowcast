@@ -149,7 +149,12 @@ ICON_DWD = {
     "time_invariant": ["hsurf", "fr_land"],
     # Околност за вероятността за видимост: 5×5 клетки (~15 km при 0.0625°)
     "nb_radius": 2,
-    "nb_fields": ["vis", "ceiling"],
+    # 29.11.2026 (decision 4 of the plan audit): + t_2m, td_2m, u_10m, v_10m, vmax_10m in the
+    # neighbourhood, archive only (predictors for stage 2). Same GRIB files, no extra downloads.
+    "nb_fields": ["vis", "ceiling", "t_2m", "td_2m", "u_10m", "v_10m", "vmax_10m"],
+    # Decimals kept in the neighbourhood (K, m/s): full float32 would add ~85 KB gz per run,
+    # 0.01 adds ~25 KB (measured on icon_2026112909). vis/ceiling stay unrounded, as before.
+    "nb_round": {"t_2m": 2, "td_2m": 2, "u_10m": 2, "v_10m": 2, "vmax_10m": 2},
     # Регулярната мрежа на ICON-EU (за координатите на околността без сваляне)
     "grid": {"lat0": 29.5, "lon0": -23.5, "d": 0.0625},
     # Профил за фазата (до 600 hPa) + вятър на 925/850/700 hPa
