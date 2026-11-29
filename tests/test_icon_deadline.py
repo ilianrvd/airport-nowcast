@@ -120,3 +120,28 @@ def _wrap_timeout(fn):
         except I.requests.HTTPError:
             raise I.requests.ConnectionError("read timeout")
     return w
+
+
+def test_nb_new_field_refetches_cached_run_and_rounds(monkeypatch, tmp_path):
+    """29.11: t_2m added to nb_fields -> a cached run without it is fetched again; nb_round applies."""
+    _setup(monkeypatch, tmp_path)
+    p, d = _fetch(tmp_path)                       # cached run with nb = vis only
+    assert "t_2m" not in d["airports"]["LBSF"]["nb"]
+
+    cfg = dict(CFG, nb_fields=["vis", "t_2m"], nb_round={"t_2m": 1})
+    _setup(monkeypatch, tmp_path)
+    calls = []
+
+    def fake(url, cells, tmpdir, nb=None, deadline=None):
+        calls.append(url)
+        vals = {ic: 271.123456 for ic in cells}
+        return (None, None, vals) if nb is None else \
+            (None, None, vals, {ic: [271.123456] * len(l) for ic, l in nb.items()})
+
+    monkeypatch.setattr(I, "_download_points", fake)
+    p, d = I.fetch_icon(NOW, AIRPORTS, cfg, 12, str(tmp_path), "none.json", deadline=time.monotonic() + 60)
+    assert len([u for u in calls if "fr_land" not in u]) == len(STEPS) * FILES_PER_STEP   # whole run again
+    a = json.load(open(p))["airports"]["LBSF"]
+    assert a["nb"]["t_2m"] == [[271.1]] * len(STEPS)     # rounded in the neighbourhood
+    assert a["sl"]["t_2m"] == [271.123456] * len(STEPS)  # point value unchanged
+    assert a["nb"]["vis"] == [[271.123456]] * len(STEPS) # no rounding for vis

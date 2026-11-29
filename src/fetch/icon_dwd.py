@@ -182,7 +182,8 @@ def _step_entries(steps, cfg):
 def _usable(cached, airports, cfg):
     """Кешът е в текущия формат: околност, същите летища, същите полета и нива."""
     ap = cached.get("airports", {})
-    has_nb = all("nb" in a for a in ap.values())
+    # every nb field present (29.11: new nb fields -> a cached run without them is fetched again)
+    has_nb = all("nb" in a and all(f in a["nb"] for f in cfg.get("nb_fields", [])) for a in ap.values())
     a0 = next(iter(ap.values()), {})
     same_fields = all(str(l) in a0.get("pl", {}).get(f, {})
                       for f, levs in cfg["pressure_level"].items() for l in levs)
@@ -269,6 +270,7 @@ def _fetch_missing(work, run, cfg, deadline):
     cells = {ic: tuple(a["cell"]) for ic, a in res.items()}
     nbc = {ic: [tuple(c) for c in a["nb"]["cells"]] for ic, a in res.items()}
     nb_fields = cfg.get("nb_fields", [])
+    nb_round = cfg.get("nb_round", {})
     max_tries = cfg.get("max_tries", 3)
     todo, timed_out = work["missing"], []
 
@@ -298,7 +300,10 @@ def _fetch_missing(work, run, cfg, deadline):
                         continue
                     k, vals = idx[m["step"]], out_[2]
                     if len(out_) == 4:
+                        nd = nb_round.get(m["field"])
                         for ic, lst in out_[3].items():
+                            if nd is not None:
+                                lst = [None if v is None else round(v, nd) for v in lst]
                             res[ic]["nb"][m["field"]][k] = lst
                     for ic, v in vals.items():
                         if m["kind"] == "sl":
