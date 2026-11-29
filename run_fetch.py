@@ -17,7 +17,8 @@ from config.settings import (AIRPORTS, ICAO_LIST, HORIZON_H, METAR, OPEN_METEO, 
                              ICON_DWD, ICON_CELLS_FILE, CACHE_DIR, ARCHIVE_DIR, ALADIN)
 from src.fetch.nowcast import fetch_airports_json
 from src.fetch.fog import fetch_fog_json
-from config.settings import FOG, SYNOP, MULTICONVECT
+from src.fetch.fognowcast import fetch_fog_points
+from config.settings import FOG, FOGNOWCAST, SYNOP, MULTICONVECT
 from src.fetch.metar import fetch_metars, is_stale
 from src.fetch.openmeteo import fetch_model, nb_coords, fetch_neighbourhood
 from src.fetch.icon_dwd import fetch_icon
@@ -65,6 +66,13 @@ def main():
     except Exception as e:
         log.error(f"fog.json: {e}")
         inputs["errors"]["fog"] = str(e)
+
+    # fogNowcast fog_points.json: archive only (predictor for the table's model, 29.11.2026)
+    try:
+        inputs["fog_points"] = fetch_fog_points(FOGNOWCAST, AIRPORTS, now)
+    except Exception as e:
+        log.error(f"fog_points.json: {e}")
+        inputs["errors"]["fog_points"] = str(e)
 
     for key, cfg in OPEN_METEO["models"].items():
         for attempt in (1, 2):                  # Open-Meteo понякога изтича по време — един повторен опит
@@ -184,6 +192,11 @@ def summary(inputs, now):
                          for k, v in fg.get("airports", {}).items())
         print(f"\nМодел за мъгла: init {fg.get('init', '')[:16]}, на {fg.get('age_h')} ч"
               f"{' — СТАР, не се ползва' if fg.get('stale') else ''}; {fogs}")
+    fp = inputs.get("fog_points")
+    if fp:
+        print(f"\nfogNowcast fog_points: generated_at {fp.get('generated_at', '')[:16]}, "
+              f"на {fp.get('age_min')} мин{' — СТАР' if fp.get('stale') else ''}; "
+              f"летища {len(fp.get('points', []))}")
     if "icon" in inputs:
         i = inputs["icon"]
         flags = [t for k, t in (("cache_fallback", "предишен прогон от кеша"),
