@@ -54,6 +54,11 @@ jobs:
       - name: HTML
         run: python render_html.py
 
+      # manifest.json за портала (docs/formats/manifest_json.md). Не проваля пускането.
+      - name: Манифест
+        continue-on-error: true
+        run: python tools/manifest_json.py output
+
       # ALADIN също се пази: run-ът се тегли веднъж, а при изчакване от Open-Meteo
       # fetch_aladin взема последния кеширан run (≤ 12 ч) вместо да отпадне от таблицата.
       - name: ICON и ALADIN кеш (чистене и запис)
