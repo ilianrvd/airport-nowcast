@@ -58,6 +58,16 @@ FOG = {
 }
 
 # ------------------------------------------------------------
+# fogNowcast — fog/fog_points.json (Pages, every 15 min). Archive only (decision 29.11.2026):
+# predictor for the statistical model of the table; the table does not read it yet.
+# ------------------------------------------------------------
+FOGNOWCAST = {
+    "url": "https://ilianrvd.github.io/fogNowcast/fog/fog_points.json",
+    "timeout": 20,
+    "max_age_min": 45,        # cadence 15 min; older -> "stale": true (still archived)
+}
+
+# ------------------------------------------------------------
 # Open-Meteo — IFS HRES 9 km и GFS
 # ------------------------------------------------------------
 OPEN_METEO = {
