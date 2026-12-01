@@ -12,7 +12,8 @@
 ВЕРОЯТНОСТ = максимум от явни източници (без сумиране, без изглаждане накрая).
 Източникът на максимума → p_src.
   "околност"  дял на точките 5×5 (ICON + IFS, ~15 km) под прага; само суша;
-              не участва в колона с валеж (01.12.2026)
+              не участва в колона с валеж и до 6 ч при METAR ≥ 5 km с BKN/OVC
+              на 1000–5000 ft (стратус над летището; 01.12.2026)
               (fr_land ≥ 0.5) с височина ±150 m от летището. За ICON клетка
               с облак до земята (ceiling < 60 m) се брои като под прага.
   "METAR"     100, ако METAR е под прага, избледнява с τ = 3 ч.
@@ -172,6 +173,12 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
                                    for x in ("RA", "SN", "DZ", "PL", "GR", "GS")))
     metar_low = bool(m0 and any(c["cover"] in ("BKN", "OVC") and c.get("base_ft") is not None
                                 and c["base_ft"] < 5000 for c in m0.get("clouds", [])))
+    ns = cfg["nb_stratus"]
+    m0_cig = min([cl["base_ft"] for cl in (m0 or {}).get("clouds", [])
+                  if cl.get("cover") in ("BKN", "OVC") and cl.get("base_ft") is not None] + [10 ** 6])
+    m0_vis = (10000 if m0.get("cavok") else m0.get("vis_m")) if m0 else None
+    stratus_aloft = bool(m0 and m0.get("vv_ft") is None and m0_vis is not None and m0_vis >= ns["min_vis_m"]
+                         and ns["cig_min_ft"] <= m0_cig < ns["cig_max_ft"])
     in_domain = bool(fog_ok and fog_ap and fog_ap.get("hours")
                      and not flags.get("precip") and not metar_precip and not metar_low)
     fog_note = None
@@ -290,14 +297,15 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
                 c["vis_src"], c["fog_w"] = src, round(w, 2)
 
         # ===== ВЕРОЯТНОСТ =====
-        # Околността не участва при валеж: в колоната (от който и да е източник) или в METAR в t0
-        # до nb_precip_h ч. При валеж моделите свалят диагностичната видимост от самия валеж
-        # (LBGO 01.12: IFS 380–500 m в -SN при METAR 9999, а колоните — без валеж).
-        # Архив 01.11–01.12, околност P ≥ 30, реално < 1000 m: без валеж 14 %; валеж в колоната 2.2 %;
-        # валеж в METAR: 0–3 ч 1.9 %, 3–6 ч 2.4 %, 6–12 ч 7.1 %. Видимостта при валеж — от източника „валеж“.
-        # За калибрирането: сняг от интензитета; BKN/OVC < 5000 ft в METAR (5.6 % срещу 21 %) — като тегло.
+        # Околността не участва:
+        # (1) при валеж в колоната (от който и да е източник) — архив 01.11–01.12, околност P ≥ 30:
+        #     реално < 1000 m 2.2 % срещу 14 % без валеж; видимостта при валеж — от източника „валеж“;
+        # (2) до nb_stratus["hold_h"] ч, ако METAR в t0 е ≥ min_vis_m с BKN/OVC на 1000–5000 ft —
+        #     стратусът е над летището, а моделът го сваля до земята (LBGO 01.12: IFS 380–500 m в
+        #     околността, облачно без валеж, METAR 9999 BKN023). Архив: 1 от 934 (0.1 %) до 6 ч,
+        #     10 % след 6 ч. За калибрирането (docs/plan.md).
         precip_col = any(x in (c.get("wx") or "") for x in ("RA", "SN", "DZ", "PL", "GR", "GS")) \
-            or (metar_precip and h <= cfg["nb_precip_h"])
+            or (stratus_aloft and h <= cfg["nb_stratus"]["hold_h"])
         res = {}
         for thr, key in ((2000, "2000"), (1000, "1000")):
             cand = {}
