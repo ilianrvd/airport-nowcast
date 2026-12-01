@@ -252,6 +252,7 @@ VIS = {
     "contra": {"metar_min_m": 5000, "model_max_m": 1000, "nb_share": 0.5,
                "floor": 0.2, "hold_h": 6, "release_h": 12,
                "wind_min_kt": 8, "dd_min": 2.0},   # само при вятър ≥ 8 kt ИЛИ T−Td ≥ 2 °C (не-мъглоопасни условия)
+    "nb_precip_h": 6,    # валеж в METAR → околността не участва до 6 ч (01.12.2026)
 }
 
 # Облачност

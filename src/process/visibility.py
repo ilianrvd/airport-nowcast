@@ -11,7 +11,8 @@
 
 ВЕРОЯТНОСТ = максимум от явни източници (без сумиране, без изглаждане накрая).
 Източникът на максимума → p_src.
-  "околност"  дял на точките 5×5 (ICON + IFS, ~15 km) под прага; само суша
+  "околност"  дял на точките 5×5 (ICON + IFS, ~15 km) под прага; само суша;
+              не участва в колона с валеж (01.12.2026)
               (fr_land ≥ 0.5) с височина ±150 m от летището. За ICON клетка
               с облак до земята (ceiling < 60 m) се брои като под прага.
   "METAR"     100, ако METAR е под прага, избледнява с τ = 3 ч.
@@ -289,12 +290,20 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
                 c["vis_src"], c["fog_w"] = src, round(w, 2)
 
         # ===== ВЕРОЯТНОСТ =====
+        # Околността не участва при валеж: в колоната (от който и да е източник) или в METAR в t0
+        # до nb_precip_h ч. При валеж моделите свалят диагностичната видимост от самия валеж
+        # (LBGO 01.12: IFS 380–500 m в -SN при METAR 9999, а колоните — без валеж).
+        # Архив 01.11–01.12, околност P ≥ 30, реално < 1000 m: без валеж 14 %; валеж в колоната 2.2 %;
+        # валеж в METAR: 0–3 ч 1.9 %, 3–6 ч 2.4 %, 6–12 ч 7.1 %. Видимостта при валеж — от източника „валеж“.
+        # За калибрирането: сняг от интензитета; BKN/OVC < 5000 ft в METAR (5.6 % срещу 21 %) — като тегло.
+        precip_col = any(x in (c.get("wx") or "") for x in ("RA", "SN", "DZ", "PL", "GR", "GS")) \
+            or (metar_precip and h <= cfg["nb_precip_h"])
         res = {}
         for thr, key in ((2000, "2000"), (1000, "1000")):
             cand = {}
             if v_m is not None:
                 cand["METAR"] = (100.0 * math.exp(-h / cfg["tau_h"])) if v_m < thr else 0.0
-            if mask is not None:
+            if mask is not None and not precip_col:
                 f = _nb_fraction(ic, ifs_s, mask, ts, thr, cfg, w=wts(h), ceiling_ref=settings.CEILING_REF)
                 if np.isfinite(f):
                     cand["околност"] = 100.0 * f
