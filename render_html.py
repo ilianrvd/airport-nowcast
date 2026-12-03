@@ -211,16 +211,21 @@ def panel(icao, a, meta, now, active):
                "tr34": "радар TR34", "icon_ltg": "ICON + мълнии", "icon": "ICON"}.get(src, "няма — само модели")
     nc = (f"{src_txt} · радар {meta['nowcast_radar'][11:16]}Z"
           if meta.get("nowcast_radar") and not meta.get("nowcast_stale") else src_txt)
-    models = [f"ICON-EU {age_txt(meta.get('icon_run'), now)}"]
-    models.append("IFS ✓" if meta.get("ifs") else "IFS —")
-    models.append("GFS ✓" if meta.get("gfs") else "GFS —")
-    models.append("ALADIN ✓" if meta.get("aladin") else "ALADIN —")
+    if meta.get("icon_run"):
+        icon_txt = E(f"ICON-EU {age_txt(meta.get('icon_run'), now)}"
+                     + (" (от кеша — DWD няма по-нов)" if meta.get("icon_fallback") else ""))
+    else:
+        icon_txt = '<span class="bad">ICON-EU —</span>'
+    models = [icon_txt] + [E(x) for x in (
+        "IFS ✓" if meta.get("ifs") else "IFS —",
+        "GFS ✓" if meta.get("gfs") else "GFS —",
+        "ALADIN ✓" if meta.get("aladin") else "ALADIN —")]
     stale = ' <span class="bad">СТАР</span>' if a.get("stale_metar") else ""
     return f"""
 <section class="panel" id="p-{icao}" {'hidden' if not active else ''}>
   <div class="cards">
     <div class="card"><h2>{icao} {E(name)}</h2><code>{E(a.get('metar_raw') or 'няма METAR')}</code>{stale}</div>
-    <div class="card"><h2>МОДЕЛИ</h2><div>{' · '.join(E(x) for x in models)}</div></div>
+    <div class="card"><h2>МОДЕЛИ</h2><div>{' · '.join(models)}</div></div>
     <div class="card"><h2>ЯВЛЕНИЕ 0–6 Ч</h2><div>{E(nc)}</div></div>
     <div class="card"><h2>МОДЕЛ ЗА МЪГЛА</h2><div>{E(fog_txt)}</div></div>
   </div>
@@ -251,6 +256,7 @@ main{padding:14px 20px 30px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0 0 4px;font-size:12px;color:var(--mut);letter-spacing:.4px}
 .card code{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
 .bad{background:#F4C7C1;color:#6E160C;font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px}
+.alert{background:#C62828;color:#fff;font-weight:700;text-align:center;padding:10px 16px;font-size:15px;letter-spacing:.3px}
 .tbl{background:#fff;border:1px solid #DDE1E7;border-radius:8px;overflow-x:auto}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:1100px}
 th,td{border-bottom:1px solid var(--line)}
@@ -318,6 +324,7 @@ def main():
 <span class="warn">ЕКСПЕРИМЕНТАЛЕН · НЕ ЗА ОПЕРАТИВНА УПОТРЕБА</span>
 <span class="off">Можете да получите официална информация от: <a href="https://b-flip.bulatsa.com" target="_blank" rel="noopener">B-FLIP</a> · <a href="https://viewer.egafor.eu/egafor-viewer/" target="_blank" rel="noopener">eGAFOR</a></span></div>
 <div class="upd">Обновено <b>{now:%H:%M} UTC</b> · следващо около <b>{nxt:%H:%M} UTC</b></div></div></header>
+{'<div class="alert" role="alert">Липсва водещ модел ICON-EU</div>' if not meta.get("icon_run") else ""}
 <nav class="views" aria-label="Изгледи"><a href="index.html" aria-current="page">Летища</a><a href="route.html">Прогноза по маршрут</a></nav>
 <nav aria-label="Летища">{''.join(nav)}<span class="hint">цвят = най-лошото в следващите 6 ч</span></nav>
 <main>{panels}
