@@ -9,7 +9,9 @@ issued 4 times a day (03, 09, 15, 21 UTC), hourly to +240 h. Kept per airport, u
   p_lt1000    VV10  probability of visibility < 1000 m, %
   p_fog_1h    wwM   probability of fog within the last hour, %
   t2m, td2m   TTT, Td (degC)
-Each station file is ~kB; a new issue is downloaded only when DWD publishes it (cache/mosmix).
+Each station file is ~kB. The same data is published as output/mosmix.json (write_public) for other
+projects: MultiConvect reads LBSF visibility from it (decision 03.12.2026, one source - one owner).
+Format: docs/formats/mosmix_json.md.
 """
 import datetime as dt
 import io
@@ -95,3 +97,15 @@ def fetch_mosmix(cfg, now, cache_dir):
     if not out["errors"]:
         out.pop("errors")
     return out
+
+
+def write_public(data, path):
+    """output/mosmix.json: the fetched MOSMIX without per-run errors; generated_at, source, run on top."""
+    doc = {"schema": "airport-nowcast.mosmix/1.0", "generated_at": data["generated_at"],
+           "source": data["source"], "run": data["run"],
+           "airports": {k: {f: v.get(f) for f in ("station", "dist_km", "issue", "models", "stale", "times",
+                                                   *FIELDS.values())}
+                        for k, v in data["airports"].items()}}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    return doc

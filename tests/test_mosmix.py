@@ -72,3 +72,17 @@ def test_lbgo_mixes_aladin_and_ifs_others_ignore_aladin():
     ala = {"t": t, "vis": np.array([1000.0, 1000.0])}
     ifs = {"t": t, "vis": np.array([10000.0, 10000.0])}
     assert abs(_base_vis({"aladin": ala, "ifs": ifs}, 1800.0, 10000) - 3162.3) < 1
+
+
+def test_write_public(tmp_path=None):
+    import json, tempfile
+    d = {"generated_at": "2026-12-03T20:30:00+00:00", "source": "s", "run": "2026-12-03T15:00:00Z", "errors": {"x": 1},
+         "airports": {"LBSF": {"station": "15614", "dist_km": 5.7, "issue": "2026-12-03T15:00:00Z", "models": [],
+                               "stale": False, "times": ["t"], "vis_m": [1], "p_lt1000": [2], "p_fog_1h": [0],
+                               "t2m": [0.0], "td2m": [None], "from_cache": True}}}
+    p = tempfile.mkdtemp() + "/mosmix.json"
+    M.write_public(d, p)
+    doc = json.load(open(p))
+    assert doc["run"] == "2026-12-03T15:00:00Z" and doc["generated_at"] and doc["source"]
+    assert "errors" not in doc and "from_cache" not in doc["airports"]["LBSF"]
+    assert doc["airports"]["LBSF"]["vis_m"] == [1]
