@@ -30,7 +30,7 @@ def _kmz():
 
 
 def test_parse_window_and_units():
-    d = M.parse_kmz(_kmz(), NOW, 12)
+    d = M.parse_kmz(_kmz(), NOW, 12, back_h=1)
     assert d["issue"] == "2026-12-03T15:00:00Z" and d["models"] == ["ICON", "ECMWF/IFS"]
     assert d["times"] == ["2026-12-03T20:00:00Z", "2026-12-03T21:00:00Z"]   # 16Z too old, +26 h too far
     assert d["vis_m"] == [2800, 2500] and d["p_lt1000"] == [20, 22]
@@ -50,7 +50,7 @@ def test_fetch_stale_flag_and_series():
     a = out["airports"]["LBSF"]
     assert a["stale"] is False and a["station"] == "15614"
     s = mosmix_series(out, "LBSF")
-    assert list(s["vis"]) == [2800, 2500] and list(s["p1000"]) == [20, 22]
+    assert list(s["vis"]) == [9900, 2800, 2500] and list(s["p1000"]) == [4, 20, 22]   # 16Z kept (12 h back)
     assert mosmix_series(out, "LBGO") is None
     out["airports"]["LBSF"]["stale"] = True
     assert mosmix_series(out, "LBSF") is None

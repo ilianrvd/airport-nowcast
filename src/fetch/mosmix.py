@@ -38,8 +38,9 @@ def _num(s, key):
     return round(v)
 
 
-def parse_kmz(content, now, hours):
-    """KMZ bytes -> {"issue", "models", "times", <field>: [...]} from now-1 h to now+hours."""
+def parse_kmz(content, now, hours, back_h=12):
+    """KMZ bytes -> {"issue", "models", "times", <field>: [...]} from now-back_h to now+hours.
+    The past hours (from the issue on) are kept for the LBSF table, whose window can start before the fetch."""
     z = zipfile.ZipFile(io.BytesIO(content))
     root = ET.fromstring(z.read(z.namelist()[0]))
     issue = root.findtext(".//dwd:IssueTime", namespaces=NS)
@@ -50,7 +51,7 @@ def parse_kmz(content, now, hours):
         key = FIELDS.get(fc.get(f"{{{NS['dwd']}}}elementName"))
         if key:
             raw[key] = (fc.findtext("dwd:value", namespaces=NS) or "").split()
-    lo, hi = now - dt.timedelta(hours=1), now + dt.timedelta(hours=hours)
+    lo, hi = now - dt.timedelta(hours=back_h), now + dt.timedelta(hours=hours)
     keep = [k for k, s in enumerate(steps)
             if lo <= dt.datetime.fromisoformat(s.replace("Z", "+00:00")) <= hi]
     out = {"issue": issue.replace(".000Z", "Z") if issue else None, "models": models,
