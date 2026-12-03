@@ -1,0 +1,25 @@
+# Еднократна проба: има ли MOSMIX/DMO на DWD видимост за 5-те летища.
+# Нищо не публикува. Пуска се при PR с тези файлове или ръчно.
+name: probe-mosmix
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/probe_mosmix.py
+      - .github/workflows/probe-mosmix.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: python tools/probe_mosmix.py
