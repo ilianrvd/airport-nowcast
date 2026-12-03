@@ -132,7 +132,11 @@ ALADIN = {
 # ICON-EU — DWD Open Data (GRIB2)
 # ------------------------------------------------------------
 ICON_DWD = {
-    "base_url": "https://opendata.dwd.de/weather/nwp/icon-eu/grib",
+    # От 03.12.2026 новият поток на нативна мрежа (адресите са в src/fetch/icon_native.py);
+    # старият път с регулярна мрежа спря след 30.11.2026.
+    "base_url": "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/",
+    # DWD вече не публикува VIS: полето остава в JSON-а с празни стойности, без сваляне
+    "unpublished": ["vis"],
     "run_every_h": 3,
     "max_lag_runs": 4,       # колко стари run-а да пробва
     "cache_fallback_h": 24,  # няма нов пълен run в DWD (или листингът не се чете) → последният от кеша, до 24 ч
