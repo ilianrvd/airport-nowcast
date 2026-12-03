@@ -14,7 +14,7 @@ import datetime as dt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config.settings import (AIRPORTS, ICAO_LIST, HORIZON_H, METAR, OPEN_METEO, NOWCAST,
-                             ICON_DWD, ICON_CELLS_FILE, CACHE_DIR, ARCHIVE_DIR, ALADIN)
+                             ICON_DWD, ICON_CELLS_FILE, CACHE_DIR, ARCHIVE_DIR, ALADIN, MOSMIX)
 from src.fetch.nowcast import fetch_airports_json
 from src.fetch.fog import fetch_fog_json
 from src.fetch.fognowcast import fetch_fog_points
@@ -25,6 +25,7 @@ from src.fetch.icon_dwd import fetch_icon
 from src.fetch.aladin import fetch_aladin
 from src.fetch.synop import fetch_synop
 from src.fetch.multiconvect import fetch_multiconvect
+from src.fetch.mosmix import fetch_mosmix
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                     datefmt="%H:%M:%S")
@@ -103,6 +104,13 @@ def main():
     except Exception as e:
         log.error(f"IFS околност: {e}")
         inputs["errors"]["ifs_nb"] = str(e)
+
+    # MOSMIX (DWD) — видимост и P(< 1000 m) за 4-те летища със станция (03.12.2026)
+    try:
+        inputs["mosmix"] = fetch_mosmix(MOSMIX, now, CACHE_DIR)
+    except Exception as e:
+        log.error(f"MOSMIX: {e}")
+        inputs["errors"]["mosmix"] = str(e)
 
     # ALADIN — вятър в таблицата + архив
     try:
@@ -204,6 +212,10 @@ def summary(inputs, now):
                                 ("partial", "частичен")) if i.get(k)]
         print(f"\nICON-EU run {i['run'][:16]}, файл {i['file']}, неуспешни файлове: {i['failed_files']}"
               + (f" ({', '.join(flags)})" if flags else ""))
+    ms = inputs.get("mosmix")
+    if ms:
+        print(f"\nMOSMIX run {(ms.get('run') or '')[:16]}: " + ", ".join(
+            f"{k} {v['station']}{' СТАР' if v.get('stale') else ''}" for k, v in ms["airports"].items()))
     if "aladin" in inputs:
         a = inputs["aladin"]
         print(f"\nALADIN run {a['run'][:16]}, файл {a['file']}{' (нов)' if a['new'] else ''}")

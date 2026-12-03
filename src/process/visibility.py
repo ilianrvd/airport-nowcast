@@ -2,7 +2,8 @@
 Видимост и вероятност за видимост < 2000 / < 1000 m
 ====================================================
 СТОЙНОСТ (точката на летището):
-  1. лог-средно на ICON и IFS (GFS не участва), до 10 km;
+  1. лог-средно на ICON, MOSMIX и IFS (GFS не участва), до 10 km;
+     от 03.12.2026 ICON няма VIS (DWD) и MOSMIX заема мястото му; LBGO няма станция → само IFS;
   2. корекция от METAR в лог-скала, избледнява с τ = 3 ч;
   3. валеж → min(стойност, видимост при валеж по тип и интензивност);
   4. модел за мъгла — само В СВОЯТА ОБЛАСТ (виж по-долу): изместване +2 ч,
@@ -17,6 +18,8 @@
               (fr_land ≥ 0.5) с височина ±150 m от летището. За ICON клетка
               с облак до земята (ceiling < 60 m) се брои като под прага.
   "METAR"     100, ако METAR е под прага, избледнява с τ = 3 ч.
+  "MOSMIX"    VV10 на DWD = P(видимост < 1000 m) в станцията (само за < 1000 m;
+              за < 2000 m идва чрез монотонността). От 03.12.2026.
   "валеж"     70, ако видимостта при валеж в колоната е под прага.
   "мъгла"     модел за мъгла в своята област, сигнал в прозорец ±1 ч (изместен):
               50 (< 2000) / 35 (< 1000); × 0.6 при cf_collapse; × 0.8 при borderline.
@@ -43,7 +46,7 @@ def _ln(x):
 
 def _base_vis(models, ts, vmax, w=None):
     vals = {}
-    for n in ("icon", "ifs"):
+    for n in ("icon", "mosmix", "ifs"):
         if n in models:
             v = at(models[n], "vis", ts)
             if np.isfinite(v):
@@ -51,7 +54,17 @@ def _base_vis(models, ts, vmax, w=None):
     if not vals:
         return float("nan")
     w = w or {}
-    return math.exp(weighted(vals, {"icon": 0.5 * w.get("icon", 1.0), "ifs": 0.5 * w.get("ifs", 1.0)}))
+    return math.exp(weighted(vals, {n: 0.5 * w.get(n, 1.0) for n in ("icon", "mosmix", "ifs")}))
+
+
+def mosmix_series(inp_mosmix, icao):
+    """MOSMIX за летището → {"t", "vis", "p1000"}; None без станция или при стара издадена прогноза."""
+    a = (inp_mosmix or {}).get("airports", {}).get(icao)
+    if not a or a.get("stale") or not a.get("times"):
+        return None
+    t = np.array([dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() for s in a["times"]])
+    f = lambda k: np.array([np.nan if v is None else v for v in a.get(k, [])], dtype=float)
+    return {"t": t, "vis": f("vis_m"), "p1000": f("p_lt1000")}
 
 
 def _contra_factor(h, cC):
@@ -158,8 +171,11 @@ def ifs_nb_series(inp_ifs_nb, icao):
     return {"t": t, "vis": vis}
 
 
-def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
+def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, mosmix=None):
     cfg, P = settings.VIS, settings.FOG_PROB
+    mos = mosmix_series(mosmix, icao)
+    if mos is not None:                  # само за видимостта; другите елементи не виждат MOSMIX
+        models = dict(models, mosmix=mos)
     vmax = cfg["max_m"]
     elev = settings.AIRPORTS[icao]["elev_m"]
     t0 = dt.datetime.fromisoformat(cols[0]["time"]).timestamp()
@@ -227,7 +243,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
 
     def wts(h):
         f = _contra_factor(max(h, 0.0), cC) if contra else 1.0
-        return {n: (f if n in contra else 1.0) for n in ("icon", "ifs")}
+        return {n: (f if n in contra else 1.0) for n in ("icon", "mosmix", "ifs")}
 
     base0 = _base_vis(models, t0, vmax, wts(0.0))
     E = (_ln(min(v_m, vmax)) - _ln(base0)) if (v_m and np.isfinite(base0)) else 0.0
@@ -311,6 +327,10 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
             cand = {}
             if v_m is not None:
                 cand["METAR"] = (100.0 * math.exp(-h / cfg["tau_h"])) if v_m < thr else 0.0
+            if mos is not None and thr == 1000:
+                pm = at(mos, "p1000", ts)
+                if np.isfinite(pm):
+                    cand["MOSMIX"] = pm
             if mask is not None and not precip_col:
                 f = _nb_fraction(ic, ifs_s, mask, ts, thr, cfg, w=wts(h), ceiling_ref=settings.CEILING_REF)
                 if np.isfinite(f):
@@ -358,7 +378,8 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None):
     return {"fog_in_domain": in_domain, "fog_note": fog_note,
             "fog_offtrack": fog_off, "fog_clear_hold": clear_hold,
             "nb_points": int(mask.sum()) if mask is not None else 0,
-            "contra": sorted(contra)}
+            "contra": sorted(contra),
+            "mosmix": None if mos is None else (mosmix or {}).get("airports", {}).get(icao, {}).get("issue")}
 
 
 def _deg(p, P):
