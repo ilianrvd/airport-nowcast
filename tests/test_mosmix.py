@@ -64,3 +64,11 @@ def test_base_vis_without_icon_uses_mosmix_and_ifs():
     v = _base_vis(models, 1800.0, 10000)
     assert abs(v - 3162.3) < 1                       # log-mean of 1000 and 10000
     assert abs(_base_vis({"ifs": models["ifs"]}, 1800.0, 10000) - 10000) < 1   # LBGO: IFS only
+
+
+def test_lbgo_mixes_aladin_and_ifs_others_ignore_aladin():
+    import numpy as np
+    t = np.array([0.0, 3600.0])
+    ala = {"t": t, "vis": np.array([1000.0, 1000.0])}
+    ifs = {"t": t, "vis": np.array([10000.0, 10000.0])}
+    assert abs(_base_vis({"aladin": ala, "ifs": ifs}, 1800.0, 10000) - 3162.3) < 1

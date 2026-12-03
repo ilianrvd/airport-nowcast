@@ -3,7 +3,8 @@
 ====================================================
 СТОЙНОСТ (точката на летището):
   1. лог-средно на ICON, MOSMIX и IFS (GFS не участва), до 10 km;
-     от 03.12.2026 ICON няма VIS (DWD) и MOSMIX заема мястото му; LBGO няма станция → само IFS;
+     от 03.12.2026 ICON няма VIS (DWD) и MOSMIX заема мястото му; LBGO няма станция →
+     средно от ALADIN и IFS (VIS["aladin_icao"], решение на Илиан 03.12.2026);
   2. корекция от METAR в лог-скала, избледнява с τ = 3 ч;
   3. валеж → min(стойност, видимост при валеж по тип и интензивност);
   4. модел за мъгла — само В СВОЯТА ОБЛАСТ (виж по-долу): изместване +2 ч,
@@ -46,7 +47,7 @@ def _ln(x):
 
 def _base_vis(models, ts, vmax, w=None):
     vals = {}
-    for n in ("icon", "mosmix", "ifs"):
+    for n in ("icon", "mosmix", "aladin", "ifs"):
         if n in models:
             v = at(models[n], "vis", ts)
             if np.isfinite(v):
@@ -54,7 +55,7 @@ def _base_vis(models, ts, vmax, w=None):
     if not vals:
         return float("nan")
     w = w or {}
-    return math.exp(weighted(vals, {n: 0.5 * w.get(n, 1.0) for n in ("icon", "mosmix", "ifs")}))
+    return math.exp(weighted(vals, {n: 0.5 * w.get(n, 1.0) for n in ("icon", "mosmix", "aladin", "ifs")}))
 
 
 def mosmix_series(inp_mosmix, icao):
@@ -174,8 +175,11 @@ def ifs_nb_series(inp_ifs_nb, icao):
 def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, mosmix=None):
     cfg, P = settings.VIS, settings.FOG_PROB
     mos = mosmix_series(mosmix, icao)
-    if mos is not None:                  # само за видимостта; другите елементи не виждат MOSMIX
-        models = dict(models, mosmix=mos)
+    models = dict(models)                # само за видимостта; другите елементи не виждат промените
+    if mos is not None:
+        models["mosmix"] = mos
+    if icao not in cfg.get("aladin_icao", []):   # ALADIN влиза във видимостта само там, където няма MOSMIX
+        models.pop("aladin", None)
     vmax = cfg["max_m"]
     elev = settings.AIRPORTS[icao]["elev_m"]
     t0 = dt.datetime.fromisoformat(cols[0]["time"]).timestamp()
