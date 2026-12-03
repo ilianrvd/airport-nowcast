@@ -69,6 +69,7 @@ def build(inp, icon, now, icaos):
                "nowcast_radar": nc0.get("radar_time"), "nowcast_age_min": nc0.get("age_min"),
                "nowcast_stale": nc0.get("stale", True) if nc0 else True,
                "nowcast_method": nc0.get("method"),
+               "mosmix_run": (inp.get("mosmix") or {}).get("run"),
                "fog_init": fg0.get("init"), "fog_stale": fg0.get("stale", True) if fg0 else True,
                "errors": inp.get("errors", {}),
            },
@@ -104,7 +105,7 @@ def build(inp, icon, now, icaos):
         fog_ap = (fog or {}).get("airports", {}).get(icao)
         fog_ok = bool(fog and not fog.get("stale") and fog_ap and "error" not in fog_ap)
         a["vis_info"] = visibility(icao, a["cols"], metars, models, fog_ap, fog_ok, S,
-                                   ifs_nb=inp.get("ifs_nb"))
+                                   ifs_nb=inp.get("ifs_nb"), mosmix=inp.get("mosmix"))
         cloud(a["cols"], metars, models, nc_ap, S)
         a["fog_model"] = None if not fog_ok else {
             "init": fog.get("init"), "summary": fog_ap.get("summary"), "flags": fog_ap.get("flags")}
