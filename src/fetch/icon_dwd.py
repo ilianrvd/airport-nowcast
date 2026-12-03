@@ -1,6 +1,11 @@
 """
 ICON-EU от DWD Open Data — точки за петте летища, кеш по run
 =============================================================
+От 03.12.2026: новият поток на DWD на нативна мрежа (/weather/nwp/v1/m/icon-eu/), превърнат
+с src/fetch/icon_native.py (копие на общия модул от nowcasting-public) в стойности в
+центровете на клетките от старата регулярна мрежа 0.0625° — същите клетки и околност
+като преди. Старият път с регулярна мрежа спря след 30.11.2026. VIS вече не се публикува:
+полето остава в JSON-а с празни стойности (ICON_DWD["unpublished"]).
 ICON-EU тръгва на 3 ч и се публикува ~2 ч 40 мин след началото на run-а.
 Тегли се само при нов run: всички нужни GRIB файлове се свалят паралелно,
 от всеки се взимат петте точки и файлът се изтрива. Свалянето има срок; каквото
@@ -20,36 +25,27 @@ cache/icon/icon_<YYYYMMDDHH>.json, който таблицата чете при
                      "pl": {field: {"850": [..], …}}}}}
 """
 
-import os, re, bz2, json, math, time, logging, tempfile
+import os, re, json, math, time, logging, tempfile
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+import threading
+
 import numpy as np
 import requests
+
+from src.fetch import icon_native as icn
 
 logger = logging.getLogger("fetch.icon_dwd")
 _session = requests.Session()
 _session.headers["User-Agent"] = "airport-nowcast/0.1"
 
+# Старият път с регулярна мрежа (до 30.11.2026). Остава само за choose_icon_cells.py (стар инструмент).
 PREFIX = "icon-eu_europe_regular-lat-lon"
-
-
-def _fname_sl(run, step, field):
-    return f"{PREFIX}_single-level_{run:%Y%m%d%H}_{step:03d}_{field.upper()}.grib2.bz2"
-
-
-def _fname_pl(run, step, lev, field):
-    return f"{PREFIX}_pressure-level_{run:%Y%m%d%H}_{step:03d}_{lev}_{field.upper()}.grib2.bz2"
 
 
 def _fname_ti(run, field):
     return f"{PREFIX}_time-invariant_{run:%Y%m%d%H}_{field.upper()}.grib2.bz2"
-
-
-def _listing(base, run_hh, field):
-    r = _session.get(f"{base}/{run_hh:02d}/{field}/", timeout=30)
-    r.raise_for_status()
-    return set(re.findall(rf"{PREFIX}_[a-z-]+_\d{{10}}_[\w]+\.grib2\.bz2", r.text))
 
 
 def needed_steps(run, now, horizon_h):
@@ -69,12 +65,12 @@ def find_run(now, cfg, horizon_h):
         steps = needed_steps(run, now, horizon_h)
         last = steps[-1]
         try:
-            sl = _listing(cfg["base_url"], run.hour, "t_2m")
-            pl = _listing(cfg["base_url"], run.hour, "t")
+            sl = icn.list_steps("T_2M", run)
+            pl = icn.list_steps("T", run, 850)
         except requests.RequestException as e:
             logger.warning(f"листинг {run:%Y%m%d%H}: {e}")
             continue
-        if _fname_sl(run, last, "t_2m") in sl and _fname_pl(run, last, 850, "t") in pl:
+        if last in sl and last in pl:
             return run, steps
         logger.info(f"run {run:%Y-%m-%d %H}Z не е пълен до стъпка {last} — пробвам предишния")
     return None, None
@@ -115,29 +111,50 @@ def _get(url, deadline=None):
     return bytes(buf)
 
 
+# Тегла нативна мрежа → центровете на клетките (летища + околност). Общи за всички run-ове
+# (същата мрежа 62), пазят се в cache/icon/ (в actions/cache).
+_weights_dir = [None]
+_remaps = {}
+_remap_lock = threading.Lock()
+
+
+def _grid_point(i, j, cfg=None):
+    g = (cfg or {}).get("grid") or {"lat0": 29.5, "lon0": -23.5, "d": 0.0625}
+    return g["lat0"] + i * g["d"], g["lon0"] + j * g["d"]
+
+
+def _run_of(url):
+    m = re.search(r"/r/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/", url)
+    return dt.datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M").replace(tzinfo=dt.timezone.utc)
+
+
 def _download_points(url, cells, tmpdir, nb=None, deadline=None):
-    """Сваля един GRIB, взима стойностите в клетките (и в околността nb, ако е
-    подадена: {icao: [(i, j), …]}), изтрива файла."""
-    content = _get(url, deadline)
-    path = os.path.join(tmpdir, os.path.basename(url)[:-4])
-    with open(path, "wb") as f:
-        f.write(bz2.decompress(content))
-    try:
-        lat, lon, data = _read_grib(path)
-    finally:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
-    def val(i, j):
-        v = float(data[i, j])
+    """Сваля един GRIB (нативна мрежа), взима стойностите в клетките на старата регулярна мрежа
+    (и в околността nb, ако е подадена: {icao: [(i, j), …]})."""
+    vals_native, uuid = icn.decode(_get(url, deadline))
+    keys = [(ic, c) for ic, c in cells.items()]
+    if nb is not None:
+        keys += [(ic, c) for ic, lst in nb.items() for c in lst]
+    pts = sorted({tuple(c) for _, c in keys})
+    with _remap_lock:
+        r = _remaps.get(tuple(pts))
+        if r is None:
+            r = icn.Remap.for_points([_grid_point(*c) for c in pts], _weights_dir[0] or tmpdir)
+            _remaps[tuple(pts)] = r
+        icn.ensure_weights(r, _run_of(url), uuid, lambda u: _get(u, deadline))
+    field = re.search(r"/p/([A-Z0-9_]+)/", url).group(1)
+    arr = r.apply(vals_native, field)
+    at = {c: k for k, c in enumerate(pts)}
+
+    def val(c):
+        v = float(arr[at[tuple(c)]])
         return None if not np.isfinite(v) else v
 
-    vals = {icao: val(i, j) for icao, (i, j) in cells.items()}
+    vals = {icao: val(c) for icao, c in cells.items()}
     if nb is None:
-        return lat, lon, vals
-    nbv = {icao: [val(i, j) for i, j in lst] for icao, lst in nb.items()}
-    return lat, lon, vals, nbv
+        return None, None, vals
+    nbv = {icao: [val(c) for c in lst] for icao, lst in nb.items()}
+    return None, None, vals, nbv
 
 
 def nearest_cell(lat_axis, lon_axis, lat, lon):
@@ -162,16 +179,17 @@ def load_cells(airports, cells_file, lat_axis, lon_axis):
 
 def _url(run, cfg, m):
     """URL на файла за липсващ запис m = {"kind", "field", "level", "step"}."""
-    f, s = m["field"], m["step"]
-    name = _fname_sl(run, s, f) if m["kind"] == "sl" else _fname_pl(run, s, m["level"], f)
-    return f"{cfg['base_url']}/{run.hour:02d}/{f}/{name}"
+    return icn.url(m["field"], run, m["step"], m["level"] if m["kind"] == "pl" else None)
 
 
 def _step_entries(steps, cfg):
     """Записите (файловете) за стъпките steps, подредени по стъпка."""
     out = []
+    skip = set(cfg.get("unpublished", []))          # полета, които DWD вече не публикува (vis)
     for s in steps:
         for f in cfg["single_level"]:
+            if f in skip:
+                continue
             out.append({"kind": "sl", "field": f, "level": None, "step": s, "tries": 0})
         for f, levs in cfg["pressure_level"].items():
             for l in levs:
@@ -206,33 +224,31 @@ def _load(path, airports, cfg):
 
 
 def _skeleton(run, airports, cfg, cells_file, deadline):
-    """Нов прогон без стъпки: мрежата, клетките, hsurf и fr_land от неизменните полета."""
-    base, hh = cfg["base_url"], run.hour
+    """Нов прогон без стъпки: клетките, hsurf и fr_land (от нативната мрежа, в клетките на
+    старата регулярна мрежа)."""
+    g = cfg.get("grid") or {"lat0": 29.5, "lon0": -23.5, "d": 0.0625}
+    lat_ax = g["lat0"] + g["d"] * np.arange(657)       # старата мрежа на ICON-EU: 657 × 1377
+    lon_ax = g["lon0"] + g["d"] * np.arange(1377)
+    cells = load_cells(airports, cells_file, lat_ax, lon_ax)
+    R = cfg.get("nb_radius", 2)
+    nbc = {ic: [(i + di, j + dj) for di in range(-R, R + 1) for dj in range(-R, R + 1)]
+           for ic, (i, j) in cells.items()}
     with tempfile.TemporaryDirectory() as tmp:
-        p = os.path.join(tmp, "hsurf.grib2")
-        with open(p, "wb") as f:
-            f.write(bz2.decompress(_get(f"{base}/{hh:02d}/hsurf/{_fname_ti(run, 'hsurf')}", deadline)))
-        lat_ax, lon_ax, hs = _read_grib(p)
-        cells = load_cells(airports, cells_file, lat_ax, lon_ax)
-        R = cfg.get("nb_radius", 2)
-        nbc = {ic: [(i + di, j + dj) for di in range(-R, R + 1) for dj in range(-R, R + 1)]
-               for ic, (i, j) in cells.items()}
-        frl, frl_nb = _download_points(f"{base}/{hh:02d}/fr_land/{_fname_ti(run, 'fr_land')}",
-                                       cells, tmp, nbc, deadline)[2:]
-    hsurf = {ic: float(hs[c]) for ic, c in cells.items()}
-    hsurf_nb = {ic: [float(hs[c]) for c in nbc[ic]] for ic in cells}
+        hs, hs_nb = _download_points(icn.url("HSURF", run, 0), cells, tmp, nbc, deadline)[2:]
+        frl, frl_nb = _download_points(icn.url("FR_LAND", run, 0), cells, tmp, nbc, deadline)[2:]
+    hsurf, hsurf_nb = hs, hs_nb
     nb_fields = cfg.get("nb_fields", [])
     res = {ic: {"cell": list(cells[ic]),
-                "cell_lat": float(lat_ax[cells[ic][0]]),
-                "cell_lon": float(lon_ax[cells[ic][1]]),
+                "cell_lat": round(float(lat_ax[cells[ic][0]]), 6),
+                "cell_lon": round(float(lon_ax[cells[ic][1]]), 6),
                 "hsurf": hsurf[ic],
                 "fr_land": frl[ic],
                 "sl": {f: [] for f in cfg["single_level"]},
                 "pl": {f: {str(l): [] for l in levs} for f, levs in cfg["pressure_level"].items()},
                 # Околност R×R: координати, маска (hsurf, fr_land) и полетата nb_fields
                 "nb": {"cells": [list(c) for c in nbc[ic]],
-                       "lat": [float(lat_ax[c[0]]) for c in nbc[ic]],
-                       "lon": [float(lon_ax[c[1]]) for c in nbc[ic]],
+                       "lat": [round(float(lat_ax[c[0]]), 6) for c in nbc[ic]],
+                       "lon": [round(float(lon_ax[c[1]]), 6) for c in nbc[ic]],
                        "hsurf": hsurf_nb[ic],
                        "fr_land": frl_nb[ic],
                        **{f: [] for f in nb_fields}}}
@@ -361,6 +377,7 @@ def fetch_icon(now, airports, cfg, horizon_h, cache_dir, cells_file, deadline=No
     същия run (по-късите стъпки), а ако го няма — предишният пълен прогон от кеша."""
     d = os.path.join(cache_dir, "icon")
     os.makedirs(d, exist_ok=True)
+    _weights_dir[0] = d
     run, steps = find_run(now, cfg, horizon_h)
     if run is None:
         logger.warning("ICON: няма нов пълен run в DWD")

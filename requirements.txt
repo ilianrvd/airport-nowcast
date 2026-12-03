@@ -3,3 +3,4 @@ requests
 xarray
 cfgrib
 eccodes
+scipy
