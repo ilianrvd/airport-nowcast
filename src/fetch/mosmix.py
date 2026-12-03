@@ -9,7 +9,9 @@ issued 4 times a day (03, 09, 15, 21 UTC), hourly to +240 h. Kept per airport, u
   p_lt1000    VV10  probability of visibility < 1000 m, %
   p_fog_1h    wwM   probability of fog within the last hour, %
   t2m, td2m   TTT, Td (degC)
-Each station file is ~kB; a new issue is downloaded only when DWD publishes it (cache/mosmix).
+Each station file is ~kB. The same data is published as output/mosmix.json (write_public) for other
+projects: MultiConvect reads LBSF visibility from it (decision 03.12.2026, one source - one owner).
+Format: docs/formats/mosmix_json.md.
 """
 import datetime as dt
 import io
@@ -36,8 +38,9 @@ def _num(s, key):
     return round(v)
 
 
-def parse_kmz(content, now, hours):
-    """KMZ bytes -> {"issue", "models", "times", <field>: [...]} from now-1 h to now+hours."""
+def parse_kmz(content, now, hours, back_h=12):
+    """KMZ bytes -> {"issue", "models", "times", <field>: [...]} from now-back_h to now+hours.
+    The past hours (from the issue on) are kept for the LBSF table, whose window can start before the fetch."""
     z = zipfile.ZipFile(io.BytesIO(content))
     root = ET.fromstring(z.read(z.namelist()[0]))
     issue = root.findtext(".//dwd:IssueTime", namespaces=NS)
@@ -48,7 +51,7 @@ def parse_kmz(content, now, hours):
         key = FIELDS.get(fc.get(f"{{{NS['dwd']}}}elementName"))
         if key:
             raw[key] = (fc.findtext("dwd:value", namespaces=NS) or "").split()
-    lo, hi = now - dt.timedelta(hours=1), now + dt.timedelta(hours=hours)
+    lo, hi = now - dt.timedelta(hours=back_h), now + dt.timedelta(hours=hours)
     keep = [k for k, s in enumerate(steps)
             if lo <= dt.datetime.fromisoformat(s.replace("Z", "+00:00")) <= hi]
     out = {"issue": issue.replace(".000Z", "Z") if issue else None, "models": models,
@@ -95,3 +98,15 @@ def fetch_mosmix(cfg, now, cache_dir):
     if not out["errors"]:
         out.pop("errors")
     return out
+
+
+def write_public(data, path):
+    """output/mosmix.json: the fetched MOSMIX without per-run errors; generated_at, source, run on top."""
+    doc = {"schema": "airport-nowcast.mosmix/1.0", "generated_at": data["generated_at"],
+           "source": data["source"], "run": data["run"],
+           "airports": {k: {f: v.get(f) for f in ("station", "dist_km", "issue", "models", "stale", "times",
+                                                   *FIELDS.values())}
+                        for k, v in data["airports"].items()}}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    return doc

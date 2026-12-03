@@ -14,7 +14,8 @@ import datetime as dt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config.settings import (AIRPORTS, ICAO_LIST, HORIZON_H, METAR, OPEN_METEO, NOWCAST,
-                             ICON_DWD, ICON_CELLS_FILE, CACHE_DIR, ARCHIVE_DIR, ALADIN, MOSMIX)
+                             ICON_DWD, ICON_CELLS_FILE, CACHE_DIR, ARCHIVE_DIR, ALADIN, MOSMIX,
+                             OUTPUT_DIR)
 from src.fetch.nowcast import fetch_airports_json
 from src.fetch.fog import fetch_fog_json
 from src.fetch.fognowcast import fetch_fog_points
@@ -25,7 +26,7 @@ from src.fetch.icon_dwd import fetch_icon
 from src.fetch.aladin import fetch_aladin
 from src.fetch.synop import fetch_synop
 from src.fetch.multiconvect import fetch_multiconvect
-from src.fetch.mosmix import fetch_mosmix
+from src.fetch.mosmix import fetch_mosmix, write_public
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                     datefmt="%H:%M:%S")
@@ -108,6 +109,7 @@ def main():
     # MOSMIX (DWD) — видимост и P(< 1000 m) за 4-те летища със станция (03.12.2026)
     try:
         inputs["mosmix"] = fetch_mosmix(MOSMIX, now, CACHE_DIR)
+        write_public(inputs["mosmix"], os.path.join(OUTPUT_DIR, "mosmix.json"))   # за MultiConvect (LBSF)
     except Exception as e:
         log.error(f"MOSMIX: {e}")
         inputs["errors"]["mosmix"] = str(e)
