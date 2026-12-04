@@ -107,6 +107,31 @@ def _errors(metars, models, W, c):
             "dt": wavg(acc["t"]), "dtd": wavg(acc["td"]), "n_metar": len(use)}
 
 
+def _sun_elev(lat, lon, t):
+    """Приблизителна височина на слънцето (°) — за деня/нощта в корекцията на T."""
+    n = t.timetuple().tm_yday
+    hr = t.hour + t.minute / 60
+    decl = 23.44 * math.sin(math.radians(360 / 365 * (n - 81)))
+    ha = 15 * (hr + lon / 15 - 12)
+    la, de = math.radians(lat), math.radians(decl)
+    return math.degrees(math.asin(math.sin(la) * math.sin(de)
+                                  + math.cos(la) * math.cos(de) * math.cos(math.radians(ha))))
+
+
+def _temp_decay(t0, t, ap, tc, calm_clear):
+    """Колко от грешката в t0 остава в t: exp(−∫dt/τ), τ по режима в всеки момент
+    (ден / нощ / тиха ясна нощ — тихо и ясно по METAR в t0). 04.12.2026, docs/plan.md."""
+    acc, cur, step = 0.0, t0, dt.timedelta(minutes=30)
+    while cur < t:
+        nxt = min(cur + step, t)
+        mid = cur + (nxt - cur) / 2
+        night = _sun_elev(ap["lat"], ap["lon"], mid) < 0
+        tau = (tc["calm_clear_night"] if (night and calm_clear) else tc["night"]) if night else tc["day"]
+        acc += (nxt - cur).total_seconds() / 3600 / tau
+        cur = nxt
+    return math.exp(-acc)
+
+
 def _regime_reset(models, t0, cols, c):
     """Първото време, в което всички налични от ICON/IFS показват смяна на режима."""
     keys = [k for k in ("icon", "ifs") if k in models]
@@ -222,13 +247,25 @@ def compute(icao, metars, models, now, settings, nowcast_ap=None):
             c_obs = None
     flipped = False
 
+    # Температура: τ по режим (ден / нощ / тиха ясна нощ); тихо и ясно — по METAR в t0
+    tcfg = c.get("temp_tau")
+    ap = settings.AIRPORTS[icao]
+    calm_clear = bool(tcfg and m0 and (m0.get("wind_kt") is not None) and m0["wind_kt"] <= tcfg["calm_kt"]
+                      and m0.get("vv_ft") is None
+                      and not any(cl.get("cover") in ("BKN", "OVC") for cl in m0.get("clouds", [])))
+
     out = []
     for k, t in enumerate(cols):
         ts = t.timestamp()
         h = (ts - t0.timestamp()) / 3600
         alive = reset_at is None or t < reset_at
         f_w = math.exp(-h / tau["wind"]) if alive else 0.0
-        f_t = math.exp(-h / tau["temp"]) if alive else 0.0
+        if not alive:
+            f_t = 0.0
+        elif tcfg:
+            f_t = _temp_decay(t0, t, ap, tcfg, calm_clear)
+        else:
+            f_t = math.exp(-h / tau["temp"])
         f_g = math.exp(-h / tau["gust"]) if alive else 0.0
 
         d_mod, s_mod = _model_wind(models, W["wind"], ts)
