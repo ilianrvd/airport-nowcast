@@ -207,6 +207,9 @@ def panel(icao, a, meta, now, active):
     vi = a.get("vis_info") or {}
     if vi.get("fog_note"):
         fog_txt += " · " + vi["fog_note"]
+    if vi.get("nb_ifs_only"):
+        fog_txt += " · ICON-EU е без видимост (DWD), околността е само от IFS" + (
+            "; таванът ѝ е УМЕР, когато има MOSMIX" if vi.get("nb_ifs_capped") else "")
     src = a.get("phenomenon_source")
     src_txt = {"radar_ro": "радар (Румъния)", "radar_iabg": "радар (ИАБГ)", "h40b": "H40B (сателит)",
                "tr34": "радар TR34", "icon_ltg": "ICON + мълнии", "icon": "ICON"}.get(src, "няма — само модели")
