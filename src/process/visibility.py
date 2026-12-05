@@ -18,6 +18,9 @@
               на 1000–5000 ft (стратус над летището; 01.12.2026)
               (fr_land ≥ 0.5) с височина ±150 m от летището. За ICON клетка
               с облак до земята (ceiling < 60 m) се брои като под прага.
+              От 03.12.2026 ICON е без видимост → околността е само от IFS; при наличен
+              MOSMIX тя сама не може да вдигне P над УМЕР (таван VIS["nb_ifs_only_max_with_mosmix"],
+              решение на Илиан 05.12.2026, вариант B).
   "METAR"     100, ако METAR е под прага, избледнява с τ = 3 ч.
   "MOSMIX"    VV10 на DWD = P(видимост < 1000 m) в станцията (само за < 1000 m;
               за < 2000 m идва чрез монотонността). От 03.12.2026.
@@ -276,6 +279,13 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             return not (nb_pct is not None and nb_pct >= G["support_nb"])
         return False
 
+    # ICON neighbourhood without visibility → the neighbourhood is IFS only (for the table note)
+    icon_nb_vis = bool(ic is not None and ic.get("nb") is not None and ic["nb"]["vis"].size
+                       and np.isfinite(ic["nb"]["vis"]).any())
+    nb_ifs_only = bool(mask is not None and ifs_s is not None and not icon_nb_vis)
+    nb_cap = cfg.get("nb_ifs_only_max_with_mosmix")
+    nb_ifs_capped = False
+
     for k, c in enumerate(cols):
         ts = dt.datetime.fromisoformat(c["time"]).timestamp()
         h = (ts - t0) / 3600
@@ -338,7 +348,16 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             if mask is not None and not precip_col:
                 f = _nb_fraction(ic, ifs_s, mask, ts, thr, cfg, w=wts(h), ceiling_ref=settings.CEILING_REF)
                 if np.isfinite(f):
-                    cand["околност"] = 100.0 * f
+                    pn = 100.0 * f
+                    # IFS-only neighbourhood (ICON without visibility since 03.12.2026) cannot by itself
+                    # raise the probability above УМЕР when MOSMIX exists (decision 05.12.2026, variant B).
+                    if mos is not None and nb_cap is not None and pn > nb_cap:
+                        parts = _nb_fraction(ic, ifs_s, mask, ts, thr, cfg, per_model=True,
+                                             ceiling_ref=settings.CEILING_REF)
+                        if "icon" not in parts and "ifs" in parts:
+                            pn = nb_cap
+                            nb_ifs_capped = True
+                    cand["околност"] = pn
             if pv is not None and pv < thr:
                 cand["валеж"] = P["precip"]
             if in_domain:
@@ -383,6 +402,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             "fog_offtrack": fog_off, "fog_clear_hold": clear_hold,
             "nb_points": int(mask.sum()) if mask is not None else 0,
             "contra": sorted(contra),
+            "nb_ifs_only": nb_ifs_only, "nb_ifs_capped": nb_ifs_capped,
             "mosmix": None if mos is None else (mosmix or {}).get("airports", {}).get(icao, {}).get("issue")}
 
 
