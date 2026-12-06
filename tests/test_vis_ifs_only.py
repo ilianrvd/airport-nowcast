@@ -61,3 +61,14 @@ def test_icon_with_visibility():
     cols, info = _run(icon_nb_vis=500.0)
     assert not info["nb_ifs_only"]
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60
+
+
+def test_lbsf_value_weights_ifs2_mosmix1():
+    from src.process.visibility import _base_vis
+    import math
+    ts = TS[3]
+    models = {"ifs": {"t": TS, "vis": np.full(len(TS), 1000.0)},
+              "mosmix": {"t": TS, "vis": np.full(len(TS), 8000.0)}}
+    v = _base_vis(models, ts, 10000, None, S.VIS["base_w"]["LBSF"])
+    assert abs(v - math.exp((2 * math.log(1000) + math.log(8000)) / 3)) < 1   # 2000 m
+    assert abs(_base_vis(models, ts, 10000) - math.sqrt(1000 * 8000)) < 1     # equal weights elsewhere

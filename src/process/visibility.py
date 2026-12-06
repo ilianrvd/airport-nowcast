@@ -5,6 +5,8 @@
   1. лог-средно на ICON, MOSMIX и IFS (GFS не участва), до 10 km;
      от 03.12.2026 ICON няма VIS (DWD) и MOSMIX заема мястото му; LBGO няма станция →
      средно от ALADIN и IFS (VIS["aladin_icao"], решение на Илиан 03.12.2026);
+     LBSF: тегла IFS 2 : MOSMIX 1 (VIS["base_w"], решение на Илиан 06.12.2026 — MOSMIX е
+     градската станция 15614 и не е представителен за летището);
   2. корекция от METAR в лог-скала, избледнява с τ = 3 ч;
   3. валеж → min(стойност, видимост при валеж по тип и интензивност);
   4. модел за мъгла — само В СВОЯТА ОБЛАСТ (виж по-долу): изместване +2 ч,
@@ -48,7 +50,8 @@ def _ln(x):
     return math.log(max(float(x), 50.0))
 
 
-def _base_vis(models, ts, vmax, w=None):
+def _base_vis(models, ts, vmax, w=None, bw=None):
+    """Log-mean of the model values; w — contra factors, bw — per-airport base weights (VIS["base_w"])."""
     vals = {}
     for n in ("icon", "mosmix", "aladin", "ifs"):
         if n in models:
@@ -57,8 +60,9 @@ def _base_vis(models, ts, vmax, w=None):
                 vals[n] = _ln(min(v, vmax))
     if not vals:
         return float("nan")
-    w = w or {}
-    return math.exp(weighted(vals, {n: 0.5 * w.get(n, 1.0) for n in ("icon", "mosmix", "aladin", "ifs")}))
+    w, bw = w or {}, bw or {}
+    return math.exp(weighted(vals, {n: 0.5 * w.get(n, 1.0) * bw.get(n, 1.0)
+                                    for n in ("icon", "mosmix", "aladin", "ifs")}))
 
 
 def mosmix_series(inp_mosmix, icao):
@@ -184,6 +188,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
     if icao not in cfg.get("aladin_icao", []):   # ALADIN влиза във видимостта само там, където няма MOSMIX
         models.pop("aladin", None)
     vmax = cfg["max_m"]
+    bw = cfg.get("base_w", {}).get(icao)   # per-airport model weights for the value (LBSF: IFS 2, MOSMIX 1)
     elev = settings.AIRPORTS[icao]["elev_m"]
     t0 = dt.datetime.fromisoformat(cols[0]["time"]).timestamp()
     m0 = metars[0] if metars else None
@@ -252,7 +257,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
         f = _contra_factor(max(h, 0.0), cC) if contra else 1.0
         return {n: (f if n in contra else 1.0) for n in ("icon", "mosmix", "ifs")}
 
-    base0 = _base_vis(models, t0, vmax, wts(0.0))
+    base0 = _base_vis(models, t0, vmax, wts(0.0), bw)
     E = (_ln(min(v_m, vmax)) - _ln(base0)) if (v_m and np.isfinite(base0)) else 0.0
     dd = (m0["temp_c"] - m0["dew_c"]) if (m0 and m0.get("temp_c") is not None
                                           and m0.get("dew_c") is not None) else None
@@ -293,7 +298,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
         if k == 0 and v_m is not None:
             c["vis_m"], c["vis_src"], c["fog_w"] = int(v_m), "M", 0.0
         else:
-            base = _base_vis(models, ts, vmax, wts(h))
+            base = _base_vis(models, ts, vmax, wts(h), bw)
             if not np.isfinite(base):
                 c["vis_m"], c["vis_src"], c["fog_w"] = None, None, 0.0
             else:
