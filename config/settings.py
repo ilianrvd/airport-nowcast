@@ -176,11 +176,12 @@ ICON_DWD = {
     "nb_radius": 2,
     # 29.11.2026 (decision 4 of the plan audit): + t_2m, td_2m, u_10m, v_10m, vmax_10m in the
     # neighbourhood, archive only (predictors for stage 2). Same GRIB files, no extra downloads.
-    "nb_fields": ["vis", "ceiling", "t_2m", "td_2m", "u_10m", "v_10m", "vmax_10m"],
+    # 06.12.2026 (Илиан): + ww (код 45 = мъгла) в околността, само архив. Същият файл, без ново сваляне.
+    "nb_fields": ["vis", "ceiling", "t_2m", "td_2m", "u_10m", "v_10m", "vmax_10m", "ww"],
     # Decimals kept in the neighbourhood (K, m/s): full float32 would add ~85 KB gz per run,
     # 0.01 adds ~25 KB (measured on icon_2026112909). vis/ceiling stay unrounded, as before.
     "nb_round": {"t_2m": 2, "td_2m": 2, "u_10m": 2, "v_10m": 2, "vmax_10m": 2,
-                 "qc_ml74": 7, "qi_ml74": 7},   # kg/kg: 1e-7 = 0.0001 g/kg, far below the fog threshold (~0.04 g/kg)
+                 "qc_ml74": 7, "qi_ml74": 7, "ww": 0},   # kg/kg: 1e-7 = 0.0001 g/kg, far below the fog threshold (~0.04 g/kg)
     # 06.12.2026 (Илиан): облачна вода QC на най-ниското моделно ниво (74, ≈10 m) в точката и
     # околността (nb "qc_ml74") + видимост по Kunkel (формулата на 1D модела) в "derived" и nb.
     # Само архив за етап 2 — таблицата не ги чете. ≈1 файл/стъпка, 15–70 KB.
