@@ -54,6 +54,11 @@ def build_manifest(out_dir, now=None):
     m["products"] = [{"id": "table", "path": "table.json", "format": "json",
                       "doc": DOC.format("table_json.md"), "cadence_min": CADENCE_MIN,
                       "generated_at": created, "data_time": created}]
+    obs = _load(out / "obs" / "metar_latest.json")
+    if obs and obs.get("generated_at"):
+        m["products"].append({"id": "obs_metar", "path": "obs/metar_latest.json", "format": "json",
+                              "doc": DOC.format("obs_metar.md"), "cadence_min": CADENCE_MIN,
+                              "generated_at": obs["generated_at"], "data_time": obs.get("fetched_at")})
     m["consumes"] = [
         {"project": "nowcasting-public", "path": "embed/data/airports.json", "max_age_min": 30},
         {"project": "nowcasting-public", "path": "obs/metar_latest.json", "note": "fallback for AWC METAR"},

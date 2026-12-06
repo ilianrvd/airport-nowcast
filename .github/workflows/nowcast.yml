@@ -42,6 +42,7 @@ jobs:
           path: |
             cache/icon
             cache/aladin
+            cache/metar_last.json
           key: icon-${{ github.run_id }}
           restore-keys: icon-
 
@@ -50,6 +51,12 @@ jobs:
 
       - name: Таблица
         run: python run_table.py
+
+      # obs/metar_latest.json за другите проекти (собственик на METAR на живо, решение 06.12.2026).
+      # Не проваля пускането.
+      - name: METAR за другите проекти
+        continue-on-error: true
+        run: python tools/obs_metar.py output
 
       - name: HTML
         run: python render_html.py
@@ -72,6 +79,7 @@ jobs:
           path: |
             cache/icon
             cache/aladin
+            cache/metar_last.json
           key: icon-${{ github.run_id }}
 
       - uses: actions/upload-pages-artifact@v3
