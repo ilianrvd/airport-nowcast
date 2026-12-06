@@ -49,4 +49,4 @@ airport-nowcast е собственик на METAR на живо (решение
 
 ## Преход
 
-Докато nowcasting-public, fogNowcast и fog-model-bulgaria не минат към този адрес (отделни PR-и), nowcasting-public продължава да публикува своя `obs/metar_latest.json`, а таблицата го ползва като резерва при неуспех на AWC.
+fogNowcast и fog-model-bulgaria минават към този адрес с отделни PR-и, а nowcasting-public спира своя `obs/metar_latest.json`. От 06.12.2026 резервата на таблицата при неуспех на AWC е OGIMET, не файлът на nowcasting-public.

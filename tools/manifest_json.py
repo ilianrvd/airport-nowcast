@@ -61,7 +61,6 @@ def build_manifest(out_dir, now=None):
                               "generated_at": obs["generated_at"], "data_time": obs.get("fetched_at")})
     m["consumes"] = [
         {"project": "nowcasting-public", "path": "embed/data/airports.json", "max_age_min": 30},
-        {"project": "nowcasting-public", "path": "obs/metar_latest.json", "note": "fallback for AWC METAR"},
         {"project": "fog-model-bulgaria", "path": "data/fog.json", "max_age_min": 14 * 60},
         {"project": "fognowcast", "path": "fog/fog_points.json", "max_age_min": 45},
         {"project": "multiconvect", "path": "airports.json", "max_age_min": 12 * 60},

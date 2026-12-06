@@ -36,8 +36,10 @@ METAR = {
     "url": "https://aviationweather.gov/api/data/metar",
     "hours": 3,          # колко часа назад (последните 2–3 съобщения + SPECI)
     "stale_min": 60,     # METAR по-стар от това → само модели, с флаг
-    # Резерва (26.11.2026): когато AWC не върне нищо за летище или и вторият опит е по-стар от late_min
-    "fallback_url": "https://ilianrvd.github.io/nowcasting-public/obs/metar_latest.json",
+    # Резерва: когато AWC не върне нищо за летище или и вторият опит е по-стар от late_min.
+    # 06.12.2026 (Илиан): OGIMET (друг доставчик) вместо obs/metar_latest.json на nowcasting-public,
+    # защото airport-nowcast вече е собственик на METAR на живо и nowcasting-public спира своя файл.
+    "fallback_url": "https://www.ogimet.com/cgi-bin/getmetar",
     "fallback_timeout": 15,
 }
 
