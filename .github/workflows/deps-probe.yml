@@ -1,0 +1,57 @@
+# Седмична проба на зависимостите: инсталира най-новите версии без горните граници
+# от requirements.txt, пуска тестовете и отваря issue (назначено на собственика),
+# ако има версия извън границите или тестовете падат. Не променя нищо друго.
+name: deps-probe
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"     # понеделник 05:23 UTC
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"     # same as the scheduled runs
+
+      - name: Най-новите версии (без горни граници)
+        run: |
+          sed -E 's/,?<=?[^,#[:space:]]+//g' requirements.txt > /tmp/req-latest.txt
+          cat /tmp/req-latest.txt
+          pip install -U -r /tmp/req-latest.txt pytest packaging
+
+      - name: Тестове
+        id: tests
+        continue-on-error: true
+        run: python -m pytest -q tests
+
+      - name: Сравнение с границите
+        id: cmp
+        run: |
+          n=$(python tools/deps_probe.py requirements.txt /tmp/report.md "${{ steps.tests.outcome }}")
+          echo "problems=$n" >> "$GITHUB_OUTPUT"
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Issue
+        if: steps.cmp.outputs.problems != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Зависимости: нова версия извън границите или падащи тестове"
+          echo "" >> /tmp/report.md
+          echo "Пускане: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> /tmp/report.md
+          num=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file /tmp/report.md
+          else
+            gh issue create --title "$TITLE" --body-file /tmp/report.md --assignee "${{ github.repository_owner }}"
+          fi
