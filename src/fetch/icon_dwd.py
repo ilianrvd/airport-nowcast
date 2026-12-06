@@ -24,13 +24,19 @@ cache/icon/icon_<YYYYMMDDHH>.json, който таблицата чете при
                      "sl": {field: [стойност по стъпка]},
                      "pl": {field: {"850": [..], …}},
                      "ml": {field: {"74": [..]}},          # моделни нива (06.12: qc на ниво 74)
-                     "derived": {"vis_kunkel": [..]},      # видимост по Kunkel от qc (само архив)
+                     "derived": {"vis_kunkel": [..],       # видимост по Kunkel от qc (само архив)
+                                 "vis_sw": [..]},          # Stoelinga & Warner + Кошмидер (само архив)
                      "nb": {…, "qc_ml74": [[25 клетки] по стъпка], "vis_kunkel": [[..]]}}}}
 
 06.12.2026: QC (облачна вода, kg/kg) на най-ниското моделно ниво 74 (≈10 m над земята) в
 точката и околността и изчислена от нея видимост по формулата на 1D модела (Kunkel 1984,
 fog-model-bulgaria: VIS = 144.7 · LWC^-0.65, LWC в g/m³, при LWC ≤ 0.005 → 10 km).
 Само архив за етап 2 — таблицата не ги чете.
+06.12.2026 (Илиан): + qi на ниво 74 и втора видимост vis_sw — затихване от облачна вода
+(144.7·C^0.88), лед (327.8·C), дъжд (2.24·C^0.75) и сняг (10.36·C^0.7776) + димка от RH,
+VIS = 3.912/β (Кошмидер), таван 1000 m при RH ≥ 98 % и вятър < 2 m/s. DWD няма qr/qs по нива:
+дъждът и снегът са от интензитета на валежа (падане 5 и 1 m/s); налягането — от hsurf;
+RH — от t_2m/td_2m. В околността без валеж.
 """
 
 import os, re, json, math, time, logging, tempfile
@@ -249,6 +255,115 @@ def add_kunkel_vis(work, cfg):
                 out.append([kunkel_vis(q, t, hs[c] if c < len(hs) else None)
                             for c, (q, t) in enumerate(zip(row, trow))])
             nb["vis_kunkel"] = out
+    return work
+
+
+# ── Stoelinga & Warner (1999) + Koschmieder, algorithm proposed by Ilian 06.12.2026 ──
+RD = 287.058
+SW_BETA_CLEAN = 0.065         # km-1, clean air
+SW_VIS_MIN_M, SW_VIS_MAX_M = 10.0, 50000.0
+SW_FOG_RH, SW_FOG_WS, SW_FOG_VIS = 98.0, 2.0, 1000.0    # shallow radiation fog cap
+V_RAIN, V_SNOW = 5.0, 1.0     # m/s, fall speeds: precipitation rate -> concentration (no qr/qs in DWD v1)
+
+
+def _rh(t_k, td_k):
+    if t_k is None or td_k is None:
+        return None
+    es = lambda T: 6.112 * math.exp(17.62 * (T - 273.15) / (243.12 + T - 273.15))
+    return min(100.0, 100.0 * es(td_k) / es(t_k))
+
+
+def _rate_to_conc(rate_mm_h, v_fall):
+    """Precipitation rate [mm/h] -> mass concentration [g/m3] for a fall speed [m/s]."""
+    if not rate_mm_h or rate_mm_h <= 0:
+        return 0.0
+    return rate_mm_h / 3600.0 / v_fall * 1000.0
+
+
+def sw_vis(qc, qi, t_k, td_k, u, v, hsurf, rain_mm_h=0.0, snow_mm_h=0.0):
+    """Visibility [m]: extinction of cloud water, cloud ice, rain, snow (Stoelinga & Warner 1999,
+    cloud water as Kunkel 1984) + haze from RH, Koschmieder 3.912/beta, cap 1000 m for shallow
+    radiation fog (RH >= 98 % and wind < 2 m/s). Pressure from the standard atmosphere at hsurf
+    (no PS download), RH from t_2m/td_2m, rain/snow from precipitation rates. None if qc is missing."""
+    if qc is None:
+        return None
+    t = t_k if t_k is not None else 273.15
+    p = 101325.0 * (1.0 - 2.25577e-5 * float(hsurf or 0.0)) ** 5.25588
+    rho = p / (RD * t)
+    c_cw = max(0.0, float(qc)) * rho * 1000.0
+    c_ci = max(0.0, float(qi or 0.0)) * rho * 1000.0
+    c_rw = _rate_to_conc(rain_mm_h, V_RAIN)
+    c_sw = _rate_to_conc(snow_mm_h, V_SNOW)
+    beta = (144.7 * c_cw ** 0.88 + 327.8 * c_ci + 2.24 * c_rw ** 0.75 + 10.36 * c_sw ** 0.7776)
+    rh = _rh(t_k, td_k)
+    haze = SW_BETA_CLEAN
+    if rh is not None:
+        rhc = min(rh, 99.5)
+        if rhc > 70.0:
+            haze = SW_BETA_CLEAN * (0.30 / (1.0 - rhc / 100.0)) ** 0.65
+    vis = 3.912 / (beta + haze) * 1000.0
+    vis = min(max(vis, SW_VIS_MIN_M), SW_VIS_MAX_M)
+    if rh is not None and rh >= SW_FOG_RH and u is not None and v is not None \
+            and math.hypot(u, v) < SW_FOG_WS:
+        vis = min(vis, SW_FOG_VIS)
+    return round(vis, 1)
+
+
+def _rates(acc_lists, steps):
+    """Hourly rates [mm/h] from accumulated fields (sum of the lists), interval ending at each step;
+    the first step uses the following interval."""
+    n = len(steps)
+    tot = []
+    for k in range(n):
+        vals = [l[k] for l in acc_lists if l is not None and k < len(l)]
+        tot.append(None if not vals or any(x is None for x in vals) else sum(vals))
+    out = [None] * n
+    for k in range(1, n):
+        if tot[k] is not None and tot[k - 1] is not None and steps[k] > steps[k - 1]:
+            out[k] = max(0.0, (tot[k] - tot[k - 1]) / (steps[k] - steps[k - 1]))
+    if n > 1:
+        out[0] = out[1]
+    return [x or 0.0 for x in out]
+
+
+def add_sw_vis(work, cfg):
+    """derived.vis_sw (point, with rain/snow rates) and nb.vis_sw (neighbourhood, without
+    precipitation: the nb has no precipitation fields)."""
+    src = cfg.get("sw_from")
+    if not src:
+        return work
+    lev = str(src)
+    steps = work.get("steps", [])
+    for a in work["airports"].values():
+        ml = a.get("ml", {})
+        qc = ml.get("qc", {}).get(lev)
+        if qc is None:
+            continue
+        n = len(qc)
+        qi = ml.get("qi", {}).get(lev) or [None] * n
+        sl = a["sl"]
+        g = lambda f: sl.get(f) or [None] * n
+        rain = _rates([sl.get("rain_gsp"), sl.get("rain_con")], steps) if len(steps) == n else [0.0] * n
+        snow = _rates([sl.get("snow_gsp"), sl.get("snow_con")], steps) if len(steps) == n else [0.0] * n
+        a.setdefault("derived", {})["vis_sw"] = [
+            sw_vis(qc[k], qi[k], g("t_2m")[k], g("td_2m")[k], g("u_10m")[k], g("v_10m")[k],
+                   a.get("hsurf"), rain[k], snow[k]) for k in range(n)]
+        nb = a.get("nb", {})
+        kc, ki = _ml_nb_key("qc", src), _ml_nb_key("qi", src)
+        if kc in nb:
+            hs = nb.get("hsurf") or []
+            out = []
+            for k, row in enumerate(nb[kc]):
+                if row is None:
+                    out.append(None)
+                    continue
+                def cell(f, c):
+                    r = (nb.get(f) or [None] * len(nb[kc]))[k]
+                    return r[c] if r and c < len(r) else None
+                out.append([sw_vis(row[c], cell(ki, c), cell("t_2m", c), cell("td_2m", c),
+                                   cell("u_10m", c), cell("v_10m", c), hs[c] if c < len(hs) else None)
+                            for c in range(len(row))])
+            nb["vis_sw"] = out
     return work
 
 
@@ -501,6 +616,7 @@ def fetch_icon(now, airports, cfg, horizon_h, cache_dir, cells_file, deadline=No
                            f"{cfg.get('max_tries', 3)} опита (полето липсва или мрежа)")
         work.pop("missing", None)
         add_kunkel_vis(work, cfg)
+        add_sw_vis(work, cfg)
         _write(main_path, work)
         if os.path.exists(part_path):
             os.remove(part_path)
