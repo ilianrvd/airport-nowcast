@@ -12,4 +12,5 @@
 | `cadence_min` | 30 (пускане на всеки 30 мин от cron-job.org). |
 | `run.icon_eu`, `run.aladin` | `meta.icon_run` и `meta.aladin_run` от `table.json`. Полето липсва, ако прогонът не е известен. |
 | `products[0]` | `table.json`: `generated_at` и `data_time` са `created` на таблицата, приведено до UTC с `Z`. |
+| `products[1]` | `obs/metar_latest.json` ([obs_metar.md](obs_metar.md)), ако е записан в това пускане: `generated_at` от файла, `data_time` = `fetched_at`. |
 | `consumes[]` | Какво чете таблицата от другите проекти и колко старо приема (праговете от `config/settings.py`). |
