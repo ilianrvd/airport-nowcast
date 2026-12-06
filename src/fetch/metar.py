@@ -13,12 +13,13 @@ METAR от AWC Data API + собствен парсер на суровия те
   ceiling_ft (най-ниският BKN/OVC или VV; None = няма под 5000 ft / няма данни)
   cb_tcu (str | None), temp_c, dew_c, qnh_hpa
   missing (списък групи с ////)
-  src ("awc" | "nowcasting-public") — откъде е съобщението
+  src ("awc" | "ogimet") — откъде е съобщението
   trend_wx (списък групи за явления в TEMPO/BECMG; NOSIG → [])
 
-Резерва (26.11.2026): ако след двата опита към AWC за някое летище няма METAR или най-новият
-е по-стар от late_min, се четат съобщенията от nowcasting-public (obs/metar_latest.json, също
-от AWC). Ползват се само raw и time, през същия парсер; взимат се само ако са по-нови.
+Резерва (06.12.2026, решение на Илиан; преди беше obs/metar_latest.json на nowcasting-public):
+ако след двата опита към AWC за някое летище няма METAR или най-новият е по-стар от late_min,
+се четат съобщенията от OGIMET (getmetar, друг доставчик) само за тези летища, по една заявка
+на летище през 2 s. Ползват се само raw и time, през същия парсер; взимат се само ако са по-нови.
 """
 
 import re
@@ -158,7 +159,7 @@ def fetch_metars(icaos, url, hours=3, timeout=30, retry_wait=10, late_min=40,
     при пускане в :12/:42 най-новият е на ~12 мин; по-стар отговор е непълен или
     кеширан. Вторият опит е с hours + 1 (различен URL → заобикаля кеширан отговор) и
     със заглавия no-cache; взима се само ако е по-нов от първия.
-    Накрая — резерва от nowcasting-public (виж горе), ако е зададен fallback_url."""
+    Накрая — резерва от OGIMET (виж горе), ако е зададен fallback_url."""
     try:
         out = _fetch_once(icaos, url, hours, timeout)
     except (requests.RequestException, ValueError) as e:
@@ -200,11 +201,11 @@ def _newest_t(lst):
 
 
 def _apply_fallback(out, late, url, hours, timeout, now):
-    """Съобщенията от nowcasting-public за летищата в late — само ако са по-нови от AWC."""
+    """Съобщенията от OGIMET за летищата в late — само ако са по-нови от AWC."""
     try:
         fb = fetch_fallback(late, url, hours, timeout, now)
     except Exception as e:                     # мрежа, 404, лош JSON — продължаваме с AWC
-        logger.warning(f"METAR резерва nowcasting-public: {e}")
+        logger.warning(f"METAR резерва OGIMET: {e}")
         return
     for ic in late:
         old, new = _newest_t(out[ic]), _newest_t(fb.get(ic))
@@ -216,31 +217,47 @@ def _apply_fallback(out, late, url, hours, timeout, now):
         merged = out[ic] + [p for p in fb[ic] if p["time"] not in seen]
         merged.sort(key=lambda p: p["time"] or dt.datetime.min.replace(tzinfo=dt.timezone.utc), reverse=True)
         out[ic] = merged
-        logger.info(f"METAR {ic}: резерва nowcasting-public ({new:%H:%MZ}"
+        logger.info(f"METAR {ic}: резерва OGIMET ({new:%H:%MZ}"
                     + (f", AWC {old:%H:%MZ})" if old else ", от AWC няма)"))
 
 
-def fetch_fallback(icaos, url, hours, timeout, now=None):
-    """nowcasting-public obs/metar_latest.json → {icao: [parsed, …]} (най-новият първи).
-    Само raw и time; ?t= заобикаля кеша на Pages (10 мин)."""
+def fetch_fallback(icaos, url, hours, timeout, now=None, pause_s=2.0):
+    """OGIMET getmetar -> {icao: [parsed, ...]} (newest first), the last `hours` hours.
+    One request per airport (OGIMET asks for pauses between requests). Lines:
+    "LBSF,2026,12,06,14,00,METAR LBSF 061400Z ...=". Only raw and time are used.
+    A failed airport stays empty; an error for every airport is raised."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    r = requests.get(url, params={"t": int(time.time())}, timeout=timeout,
-                     headers={"User-Agent": "airport-nowcast/0.1"})
-    r.raise_for_status()
-    reps = r.json()["reports"]
-    out = {ic: [] for ic in icaos}
-    for rec in reps:
-        ic, raw, ts = rec.get("id"), rec.get("raw"), rec.get("time")
-        if ic not in out or not raw or not ts:
+    begin = (now - dt.timedelta(hours=hours)).strftime("%Y%m%d%H%M")
+    end = now.strftime("%Y%m%d%H%M")
+    out, errors = {ic: [] for ic in icaos}, []
+    for k, ic in enumerate(icaos):
+        if k:
+            time.sleep(pause_s)
+        try:
+            r = requests.get(url, params={"icao": ic, "begin": begin, "end": end, "lang": "en"},
+                             timeout=timeout, headers={"User-Agent": "airport-nowcast/0.1"})
+            r.raise_for_status()
+            text = r.text
+        except requests.RequestException as e:
+            errors.append(f"{ic}: {e}")
             continue
-        t = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
-        if (now - t).total_seconds() > hours * 3600:
-            continue
-        p = parse_metar(raw.strip().rstrip("=").strip())
-        p["time"], p["src"] = t, "nowcasting-public"
-        out[ic].append(p)
-    for ic in out:
+        for line in text.splitlines():
+            parts = line.strip().split(",", 6)
+            if len(parts) < 7 or parts[0].strip() != ic:
+                continue
+            try:
+                t = dt.datetime(int(parts[1]), int(parts[2]), int(parts[3]), int(parts[4]), int(parts[5]),
+                                tzinfo=dt.timezone.utc)
+            except ValueError:
+                continue
+            if t > now or (now - t).total_seconds() > hours * 3600:
+                continue
+            p = parse_metar(parts[6].strip().rstrip("=").strip())
+            p["time"], p["src"] = t, "ogimet"
+            out[ic].append(p)
         out[ic].sort(key=lambda p: p["time"], reverse=True)
+    if errors and len(errors) == len(icaos):
+        raise RuntimeError("; ".join(errors))
     return out
 
 
