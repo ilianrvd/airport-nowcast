@@ -179,7 +179,13 @@ ICON_DWD = {
     "nb_fields": ["vis", "ceiling", "t_2m", "td_2m", "u_10m", "v_10m", "vmax_10m"],
     # Decimals kept in the neighbourhood (K, m/s): full float32 would add ~85 KB gz per run,
     # 0.01 adds ~25 KB (measured on icon_2026112909). vis/ceiling stay unrounded, as before.
-    "nb_round": {"t_2m": 2, "td_2m": 2, "u_10m": 2, "v_10m": 2, "vmax_10m": 2},
+    "nb_round": {"t_2m": 2, "td_2m": 2, "u_10m": 2, "v_10m": 2, "vmax_10m": 2,
+                 "qc_ml74": 7},   # kg/kg: 1e-7 = 0.0001 g/kg, far below the fog threshold (~0.04 g/kg)
+    # 06.12.2026 (Илиан): облачна вода QC на най-ниското моделно ниво (74, ≈10 m) в точката и
+    # околността (nb "qc_ml74") + видимост по Kunkel (формулата на 1D модела) в "derived" и nb.
+    # Само архив за етап 2 — таблицата не ги чете. ≈1 файл/стъпка, 15–70 KB.
+    "model_level": {"qc": [74]},
+    "kunkel_from": ("qc", 74),
     # Регулярната мрежа на ICON-EU (за координатите на околността без сваляне)
     "grid": {"lat0": 29.5, "lon0": -23.5, "d": 0.0625},
     # Профил за фазата (до 600 hPa) + вятър на 925/850/700 hPa
