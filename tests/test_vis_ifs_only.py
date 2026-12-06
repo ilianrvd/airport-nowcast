@@ -1,5 +1,6 @@
-"""IFS-only neighbourhood (ICON without visibility since 03.12.2026) cannot by itself raise
-P(vis) above УМЕР when MOSMIX exists (LBSF 05.12.2026 18:42Z case, variant B)."""
+"""IFS-only neighbourhood (ICON without visibility since 03.12.2026): the signal is NOT capped when
+MOSMIX exists. Variant B (PR #60) was withdrawn 06.12.2026: in LBSF 05/06.12 fog formed as IFS showed,
+while MOSMIX (city station 15614) gave P(< 1000 m) 0-3 %."""
 import os, sys
 import datetime as dt
 import numpy as np
@@ -44,22 +45,30 @@ def _run(**kw):
     return cols, info
 
 
-def test_ifs_only_capped_with_mosmix():
+def test_ifs_only_not_capped_with_mosmix():
     cols, info = _run(icon_nb_vis=None)
-    cap = S.VIS["nb_ifs_only_max_with_mosmix"]
-    late = [c for c in cols[7:]]          # after nb_stratus hold (6 h) the neighbourhood is active
-    assert info["nb_ifs_only"] and info["nb_ifs_capped"]
-    assert all(c["p_lt2000"] <= cap and c["p_lt1000"] <= cap for c in late)
-    assert all(c["fog2000"] != "ВИС" and c["fog1000"] != "ВИС" for c in late)
+    assert info["nb_ifs_only"]
+    assert max(c["p_lt2000"] for c in cols[7:]) >= 60   # after nb_stratus hold (6 h)
 
 
-def test_no_cap_without_mosmix():
+def test_ifs_only_without_mosmix():
     cols, info = _run(icon_nb_vis=None, with_mosmix=False)
-    assert info["nb_ifs_only"] and not info["nb_ifs_capped"]
+    assert info["nb_ifs_only"]
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60
 
 
-def test_no_cap_when_icon_has_visibility():
+def test_icon_with_visibility():
     cols, info = _run(icon_nb_vis=500.0)
-    assert not info["nb_ifs_only"] and not info["nb_ifs_capped"]
+    assert not info["nb_ifs_only"]
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60
+
+
+def test_lbsf_value_weights_ifs2_mosmix1():
+    from src.process.visibility import _base_vis
+    import math
+    ts = TS[3]
+    models = {"ifs": {"t": TS, "vis": np.full(len(TS), 1000.0)},
+              "mosmix": {"t": TS, "vis": np.full(len(TS), 8000.0)}}
+    v = _base_vis(models, ts, 10000, None, S.VIS["base_w"]["LBSF"])
+    assert abs(v - math.exp((2 * math.log(1000) + math.log(8000)) / 3)) < 1   # 2000 m
+    assert abs(_base_vis(models, ts, 10000) - math.sqrt(1000 * 8000)) < 1     # equal weights elsewhere
