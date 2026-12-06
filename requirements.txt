@@ -1,6 +1,13 @@
-numpy
-requests
-xarray
-cfgrib
-eccodes
-scipy
+# Upper bounds: a new major (or, for calendar-versioned xarray, a newer release)
+# must not reach the scheduled runs by itself (nowcasting-public, pysteps 2.0, 2026-12-05).
+# Raise a bound only in a PR, after the weekly probe (deps-probe.yml) passes with it.
+# Versions in use on 2026-12-06 (Python 3.11): numpy 2.4.6, scipy 1.17.1,
+# xarray 2026.9.0, pandas 3.1.2, cfgrib 0.9.15.1, eccodes 2.50.1, requests 2.34.2.
+numpy>=2,<3
+requests>=2.31,<3
+xarray>=2025.1,<2026.10
+# pandas comes with xarray; bounded here because it is the largest indirect dependency.
+pandas>=2.2,<4
+cfgrib>=0.9.14,<0.10
+eccodes>=2.37,<3
+scipy>=1.13,<2
