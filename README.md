@@ -37,7 +37,7 @@ python run_fetch.py
 - Клонове `archive-YYYY-MM` (по един на месец; `archive-2026-11` започва от 29.10, старият клон `archive` е до 03.11):
   `YYYY/MM/DD/HHMM.json.gz` (входни; IFS и GFS с `run` — началото на прогона; от 29.11.2026 и `fog_points` — изходът на fogNowcast за петте летища, както е изтеглен в пускането), `table_HHMM.json.gz`,
   `icon/icon_YYYYMMDDHH.json.gz`, `aladin/aladin_YYYYMMDDHH.json.gz`. Пускането клонира само текущия месец.
-- Зависимости: `requirements.txt` има горни граници (след спирането на nowcasting-public от pysteps 2.0, 05.12.2026), `environment.yml` е със същите граници. `.github/workflows/deps-probe.yml` всеки понеделник инсталира най-новите версии без границите, пуска тестовете и отваря issue, ако има версия извън границите или тестовете падат. Граница се вдига само с PR.
+- Зависимости: `requirements.txt` има горни граници (след спирането на nowcasting-public от pysteps 2.0, 05.12.2026), `environment.yml` е със същите граници. `.github/workflows/deps-probe.yml` всеки понеделник инсталира най-новите версии без границите, пуска тестовете с тях и с версиите в границите и отваря issue, ако има версия извън границите или тест, който пада само с най-новите версии. Граница се вдига само с PR.
 - Сравнение с METAR: `tools/verify_models.py ../arch-2026-11 [../arch-2026-12 …]` (git worktree на всеки месец).
 
 Настройка: Settings → Pages → Source: **GitHub Actions**.
