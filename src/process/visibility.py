@@ -30,6 +30,8 @@
   "мъгла"     модел за мъгла в своята област, сигнал в прозорец ±1 ч (изместен):
               50 (< 2000) / 35 (< 1000); × 0.6 при cf_collapse; × 0.8 при borderline.
   "река"      LBGO с флаг river_regime, без валеж: 25.
+  "ww"        ICON-EU ww 45/48 (мъгла) в клетката на летището в часа на колоната (± 30 мин):
+              VIS["ww_fog"]["p"] = 30 и за двата прага (решение на Илиан 06.12.2026).
   "стойност"  изчислената видимост в колоната е под прага: 50 (поне УМЕР),
               за да не стои стойност под прага с ниска вероятност.
   Монотонност: P(< 1000) ≤ P(< 2000).
@@ -73,6 +75,16 @@ def mosmix_series(inp_mosmix, icao):
     t = np.array([dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() for s in a["times"]])
     f = lambda k: np.array([np.nan if v is None else v for v in a.get(k, [])], dtype=float)
     return {"t": t, "vis": f("vis_m"), "p1000": f("p_lt1000")}
+
+
+def _ww_fog(ic, ts, cfg):
+    """True, if ICON ww at the airport cell is a fog code (45/48) within ± match_min of ts. ww is a code:
+    no interpolation; at :30 either neighbouring hour counts."""
+    if ic is None or cfg is None or ic.get("ww") is None:
+        return False
+    t, ww = ic["t"], ic["ww"]
+    near = np.isfinite(ww) & (np.abs(t - ts) <= cfg["match_min"] * 60)
+    return bool(near.any() and np.isin(ww[near].astype(int), cfg["codes"]).any())
 
 
 def _contra_factor(h, cC):
@@ -371,6 +383,8 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                     if flags.get("borderline") and thr == 1000:
                         p *= P["borderline_factor"]
                     cand["мъгла"] = p
+            if k > 0 and _ww_fog(ic, ts, cfg.get("ww_fog")):
+                cand["ww"] = float(cfg["ww_fog"]["p"])
             if flags.get("river_regime") and not metar_precip and not flags.get("precip"):
                 cand["река"] = P["river"]
             if k > 0 and c.get("vis_m") is not None and c["vis_m"] < thr:

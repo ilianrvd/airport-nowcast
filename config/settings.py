@@ -299,6 +299,10 @@ VIS = {
     # METAR ≥ 5 km с BKN/OVC на 1000–5000 ft → околността не участва до hold_h ч (01.12.2026;
     # архив: 1 от 934 реално < 1000 m до 6 ч, 10 % след това). За калибриране.
     "nb_stratus": {"min_vis_m": 5000, "cig_min_ft": 1000, "cig_max_ft": 5000, "hold_h": 6},
+    # ICON-EU ww 45/48 (fog / rime fog) at the airport cell -> source "ww" in P(< 1000 / < 2000 m), decision of
+    # Ilian 06.12.2026. Archive 29.10-06.12, +3..+14 h, < 1000 m: LBSF POD 0.61 / FAR 0.67 / CSI 0.27 (table with
+    # P >= 30: CSI 0.21), LBGO 0.44 / 0.75 / 0.19 (0.13), LBPD 0.86 / 0.91 / 0.09 (0.07). p ~ 1 - FAR in LBSF/LBGO.
+    "ww_fog": {"codes": [45, 48], "p": 30, "match_min": 30},
 }
 
 # Облачност
