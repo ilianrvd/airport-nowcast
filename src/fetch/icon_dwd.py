@@ -22,7 +22,15 @@ cache/icon/icon_<YYYYMMDDHH>.json, който таблицата чете при
  "airports": {icao: {"cell": [i, j], "cell_lat", "cell_lon",
                      "hsurf", "fr_land",
                      "sl": {field: [стойност по стъпка]},
-                     "pl": {field: {"850": [..], …}}}}}
+                     "pl": {field: {"850": [..], …}},
+                     "ml": {field: {"74": [..]}},          # моделни нива (06.12: qc на ниво 74)
+                     "derived": {"vis_kunkel": [..]},      # видимост по Kunkel от qc (само архив)
+                     "nb": {…, "qc_ml74": [[25 клетки] по стъпка], "vis_kunkel": [[..]]}}}}
+
+06.12.2026: QC (облачна вода, kg/kg) на най-ниското моделно ниво 74 (≈10 m над земята) в
+точката и околността и изчислена от нея видимост по формулата на 1D модела (Kunkel 1984,
+fog-model-bulgaria: VIS = 144.7 · LWC^-0.65, LWC в g/m³, при LWC ≤ 0.005 → 10 km).
+Само архив за етап 2 — таблицата не ги чете.
 """
 
 import os, re, json, math, time, logging, tempfile
@@ -179,7 +187,69 @@ def load_cells(airports, cells_file, lat_axis, lon_axis):
 
 def _url(run, cfg, m):
     """URL на файла за липсващ запис m = {"kind", "field", "level", "step"}."""
+    if m["kind"] == "ml":
+        # model levels (lvt1/150): built here, the shared icon_native module stays untouched
+        return (f"{icn.BASE}{m['field'].upper()}/lvt1/150/lv1/{int(m['level'])}/"
+                f"r/{icn.run_str(run)}/s/{icn.step_str(m['step'])}.grib2")
     return icn.url(m["field"], run, m["step"], m["level"] if m["kind"] == "pl" else None)
+
+
+def _ml_nb_key(field, level):
+    """Key of a model-level field in the neighbourhood: qc, 74 -> "qc_ml74"."""
+    return f"{field}_ml{int(level)}"
+
+
+def _ml_nb_keys(cfg):
+    return [_ml_nb_key(f, l) for f, levs in cfg.get("model_level", {}).items() for l in levs]
+
+
+# Kunkel (1984), as in fog-model-bulgaria fog_model.lwc_to_visibility
+KUNKEL_BETA = 144.7
+KUNKEL_EXP = -0.65
+KUNKEL_LWC_MIN_G = 0.005      # g/m3; below -> "clear" (10 km)
+VIS_MAX_M = 10000.0
+
+
+def kunkel_vis(qc, t_k, hsurf):
+    """Visibility [m] from cloud water qc [kg/kg] at the lowest level. Air density from the
+    standard-atmosphere pressure at hsurf and t_2m (K); None when qc is missing."""
+    if qc is None:
+        return None
+    t = t_k if t_k is not None else 273.15
+    p = 101325.0 * (1.0 - 2.25577e-5 * float(hsurf or 0.0)) ** 5.25588
+    lwc_g = max(float(qc), 0.0) * p / (287.05 * t) * 1000.0
+    if lwc_g <= KUNKEL_LWC_MIN_G:
+        return VIS_MAX_M
+    return round(min(KUNKEL_BETA * lwc_g ** KUNKEL_EXP, VIS_MAX_M), 1)
+
+
+def add_kunkel_vis(work, cfg):
+    """derived.vis_kunkel (point) and nb.vis_kunkel from qc on the level in cfg["kunkel_from"]."""
+    src = cfg.get("kunkel_from")
+    if not src:
+        return work
+    f, l = src
+    key = _ml_nb_key(f, l)
+    for a in work["airports"].values():
+        qc = a.get("ml", {}).get(f, {}).get(str(l))
+        if qc is None:
+            continue
+        t2 = a["sl"].get("t_2m") or [None] * len(qc)
+        a.setdefault("derived", {})["vis_kunkel"] = [
+            kunkel_vis(q, t, a.get("hsurf")) for q, t in zip(qc, t2)]
+        nb = a.get("nb", {})
+        if key in nb:
+            hs = nb.get("hsurf") or []
+            out = []
+            for k, row in enumerate(nb[key]):
+                if row is None:
+                    out.append(None)
+                    continue
+                trow = (nb.get("t_2m") or [None] * len(nb[key]))[k] or [None] * len(row)
+                out.append([kunkel_vis(q, t, hs[c] if c < len(hs) else None)
+                            for c, (q, t) in enumerate(zip(row, trow))])
+            nb["vis_kunkel"] = out
+    return work
 
 
 def _step_entries(steps, cfg):
@@ -194,6 +264,9 @@ def _step_entries(steps, cfg):
         for f, levs in cfg["pressure_level"].items():
             for l in levs:
                 out.append({"kind": "pl", "field": f, "level": l, "step": s, "tries": 0})
+        for f, levs in cfg.get("model_level", {}).items():
+            for l in levs:
+                out.append({"kind": "ml", "field": f, "level": l, "step": s, "tries": 0})
     return out
 
 
@@ -201,11 +274,14 @@ def _usable(cached, airports, cfg):
     """Кешът е в текущия формат: околност, същите летища, същите полета и нива."""
     ap = cached.get("airports", {})
     # every nb field present (29.11: new nb fields -> a cached run without them is fetched again)
-    has_nb = all("nb" in a and all(f in a["nb"] for f in cfg.get("nb_fields", [])) for a in ap.values())
+    nb_keys = list(cfg.get("nb_fields", [])) + _ml_nb_keys(cfg)
+    has_nb = all("nb" in a and all(f in a["nb"] for f in nb_keys) for a in ap.values())
     a0 = next(iter(ap.values()), {})
     same_fields = all(str(l) in a0.get("pl", {}).get(f, {})
                       for f, levs in cfg["pressure_level"].items() for l in levs)
-    return (has_nb or not cfg.get("nb_fields")) and set(ap) == set(airports) and same_fields
+    same_fields = same_fields and all(str(l) in a0.get("ml", {}).get(f, {})
+                                      for f, levs in cfg.get("model_level", {}).items() for l in levs)
+    return (has_nb or not nb_keys) and set(ap) == set(airports) and same_fields
 
 
 def _load(path, airports, cfg):
@@ -245,13 +321,15 @@ def _skeleton(run, airports, cfg, cells_file, deadline):
                 "fr_land": frl[ic],
                 "sl": {f: [] for f in cfg["single_level"]},
                 "pl": {f: {str(l): [] for l in levs} for f, levs in cfg["pressure_level"].items()},
+                "ml": {f: {str(l): [] for l in levs} for f, levs in cfg.get("model_level", {}).items()},
                 # Околност R×R: координати, маска (hsurf, fr_land) и полетата nb_fields
                 "nb": {"cells": [list(c) for c in nbc[ic]],
                        "lat": [round(float(lat_ax[c[0]]), 6) for c in nbc[ic]],
                        "lon": [round(float(lon_ax[c[1]]), 6) for c in nbc[ic]],
                        "hsurf": hsurf_nb[ic],
                        "fr_land": frl_nb[ic],
-                       **{f: [] for f in nb_fields}}}
+                       **{f: [] for f in nb_fields},
+                       **{k: [] for k in _ml_nb_keys(cfg)}}}
            for ic in airports}
     return {"run": run.isoformat(), "steps": [], "valid": [], "failed_files": 0,
             "missing": [], "airports": res}
@@ -268,7 +346,10 @@ def _add_steps(work, run, steps, cfg):
         for levs in a["pl"].values():
             for l in levs:
                 levs[l] += [None] * len(new)
-        for f in cfg.get("nb_fields", []):
+        for levs in a.get("ml", {}).values():
+            for l in levs:
+                levs[l] += [None] * len(new)
+        for f in list(cfg.get("nb_fields", [])) + _ml_nb_keys(cfg):
             a["nb"][f] += [None] * len(new)
     work["steps"] = old + new
     work["valid"] = [(run + dt.timedelta(hours=s)).isoformat() for s in work["steps"]]
@@ -295,7 +376,8 @@ def _fetch_missing(work, run, cfg, deadline):
             retry = []
             with ThreadPoolExecutor(max_workers=cfg["workers"]) as ex:
                 futs = {ex.submit(_download_points, _url(run, cfg, m), cells, tmp,
-                                  nbc if (m["kind"] == "sl" and m["field"] in nb_fields) else None,
+                                  nbc if ((m["kind"] == "sl" and m["field"] in nb_fields)
+                                          or m["kind"] == "ml") else None,
                                   deadline): m for m in todo}
                 for fut in as_completed(futs):
                     m = futs[fut]
@@ -316,14 +398,17 @@ def _fetch_missing(work, run, cfg, deadline):
                         continue
                     k, vals = idx[m["step"]], out_[2]
                     if len(out_) == 4:
-                        nd = nb_round.get(m["field"])
+                        nbk = _ml_nb_key(m["field"], m["level"]) if m["kind"] == "ml" else m["field"]
+                        nd = nb_round.get(nbk)
                         for ic, lst in out_[3].items():
                             if nd is not None:
                                 lst = [None if v is None else round(v, nd) for v in lst]
-                            res[ic]["nb"][m["field"]][k] = lst
+                            res[ic]["nb"][nbk][k] = lst
                     for ic, v in vals.items():
                         if m["kind"] == "sl":
                             res[ic]["sl"][m["field"]][k] = v
+                        elif m["kind"] == "ml":
+                            res[ic]["ml"][m["field"]][str(m["level"])][k] = v
                         else:
                             res[ic]["pl"][m["field"]][str(m["level"])][k] = v
             if deadline is not None and time.monotonic() > deadline:
@@ -415,6 +500,7 @@ def fetch_icon(now, airports, cfg, horizon_h, cache_dir, cells_file, deadline=No
             logger.warning(f"ICON: {work['failed_files']} файла не се свалиха след "
                            f"{cfg.get('max_tries', 3)} опита (полето липсва или мрежа)")
         work.pop("missing", None)
+        add_kunkel_vis(work, cfg)
         _write(main_path, work)
         if os.path.exists(part_path):
             os.remove(part_path)
