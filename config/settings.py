@@ -264,7 +264,12 @@ WIND = {"vrb_below_kt": 3, "gust_show_diff_kt": 10,
         # 20.11 вечер (временно решение): тихо летище (1–2 kt), ICON 850 hPa ~25 kt → лъжлив WS.
         # + вятър на 10 m ≥ sfc_min_kt (прогнозата след корекцията): 19 от 30 часа с WS, без WS 20 ч, ~9%.
         # Да се преразгледа с истинския 900 hPa (тегли се от 20.11).
-        "ws": {"diff_kt": 20, "w850_min_kt": 25, "sfc_min_kt": 5, "model_icao": ["LBSF"], "metar_hold_h": 3}}
+        # 08.12.2026 (Илиан, временно до калибрирането): + поне min_models модела поотделно с разлика ≥ diff_kt
+        # и 850 hPa ≥ w850_min_kt. Повод: LBSF 08.12 15:13Z — WS 26–31 kt цялата нощ (850 hPa ~3100 ft над пистата).
+        # Тази вечер условието го изпълняват и ICON, и ALADIN, и GFS → WS остава (docs/plan.md).
+        # min_models 1 = старото поведение.
+        "ws": {"diff_kt": 20, "w850_min_kt": 25, "sfc_min_kt": 5, "min_models": 2, "model_icao": ["LBSF"],
+               "metar_hold_h": 3}}
 
 # Видимост
 VIS = {
