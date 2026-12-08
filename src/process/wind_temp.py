@@ -21,6 +21,7 @@ X(t) = средно от моделите + B_stat + E_METAR · exp(−t/τ)
 - Обръщане по пистата: ако компонентата по пистата на моделите е с обратен знак спрямо METAR,
   корекцията на посоката се маха от тази колона нататък (21.11.2026).
 - WS (срез): модели — векторна разлика 10 m → 850 hPa ≥ 20 kt, 850 hPa ≥ 25 kt и вятър ≥ 5 kt (LBSF);
+  от 08.12.2026 и поне min_models модела (2) поотделно изпълняват първите две условия;
   METAR с WS — 3 ч;
   конвекция по nowcast. Колоната получава "ws": [причини].
 - T/Td: същата корекция; Td ≤ T.
@@ -185,6 +186,20 @@ def _conv_gust_fn(nowcast_ap, models, W, cfg, t_nc):
     return f
 
 
+def _ws_count(models, ts, diff_kt, w850_min_kt):
+    """Number of models (with 850 hPa) that each meet the model WS condition on their own:
+    vector difference 10 m -> 850 hPa >= diff_kt and 850 hPa wind >= w850_min_kt (08.12.2026)."""
+    n = 0
+    for s in models.values():
+        if "u850" not in s:
+            continue
+        dv = math.hypot(at(s, "u850", ts) - at(s, "u", ts), at(s, "v850", ts) - at(s, "v", ts))
+        s850 = at(s, "w850", ts)
+        if np.isfinite(dv) and np.isfinite(s850) and dv >= diff_kt and s850 >= w850_min_kt:
+            n += 1
+    return n
+
+
 def _ws_models(models, W, ts):
     """(векторна разлика 10 m → 850 hPa, скорост на 850 hPa) в kt, претеглени по моделите с 850 hPa."""
     d, s850 = {}, {}
@@ -320,8 +335,13 @@ def compute(icao, metars, models, now, settings, nowcast_ap=None):
                 ws.append("METAR")
             if k > 0 and icao in wsc["model_icao"]:
                 dv, s850 = _ws_models(models, W["wind"], ts)
+                # min_models >= 2: at least that many models must meet the condition on their own
+                # (temporary rule until calibration, Ilian 08.12.2026); 1 = previous behaviour.
+                min_n = wsc.get("min_models", 1)
                 if (np.isfinite(dv) and dv >= wsc["diff_kt"] and s850 >= wsc["w850_min_kt"]
-                        and spd_r is not None and spd_r >= wsc["sfc_min_kt"]):
+                        and spd_r is not None and spd_r >= wsc["sfc_min_kt"]
+                        and (min_n <= 1
+                             or _ws_count(models, ts, wsc["diff_kt"], wsc["w850_min_kt"]) >= min_n)):
                     ws.append(f"модели {int(round(dv))} kt")
             if k > 0 and conv(ts)[1]:
                 ws.append("nowcast " + conv(ts)[1])
