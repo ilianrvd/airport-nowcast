@@ -43,6 +43,7 @@ jobs:
             cache/icon
             cache/aladin
             cache/metar_last.json
+            cache/fog_scenarios_state.json
           key: icon-${{ github.run_id }}
           restore-keys: icon-
 
@@ -80,6 +81,7 @@ jobs:
             cache/icon
             cache/aladin
             cache/metar_last.json
+            cache/fog_scenarios_state.json
           key: icon-${{ github.run_id }}
 
       - uses: actions/upload-pages-artifact@v3
