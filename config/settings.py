@@ -333,6 +333,14 @@ CLOUD = {
     "pct_bins": [(6, None), (31, "FEW"), (56, "SCT"), (94, "BKN"), (101, "OVC")],
     # CB/TCU от ICON: hbas_con / htop_con са над морето (−500 = няма конвекция)
     "conv_ref": "msl", "cb_top_m": 6000, "tcu_top_m": 3000, "cb_cape": 500,
+    # P(ceiling < 200 ft) >= fog_factor_200 * P(vis < 1000 m). archive-metar, Oct-Mar 2022-2026: only
+    # 21-42 % of METARs with vis < 1000 m report a ceiling < 200 ft (decision of Ilian 10.12.2026).
+    "fog_factor_200": 0.3,
+    # Temporary calibration (decision of Ilian 10.12.2026): blend with persistence, w = exp(-h / tau).
+    # Archive 29.10-10.12 (tau chosen up to 21.11, checked after): BSS vs persistence
+    # < 1500 ft at 0.5 / 1 / 2 / 3 h from -0.14 / -0.02 / +0.05 / +0.15 to +0.08 / +0.14 / +0.23 / +0.28;
+    # < 200 ft from -2.9 ... -0.8 to +0.02 ... +0.16 (only ~8 airport-days with the event). None = off.
+    "persist_blend": {"tau_1500_h": 3.0, "tau_200_h": 15.0},
 }
 
 # Вероятност за видимост: максимум от явни източници (%), до калибрирането

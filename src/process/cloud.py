@@ -11,7 +11,11 @@
 Ниска облачност: средно clcl на ICON/IFS/GFS (0.4 / 0.4 / 0.2) + корекция от
   METAR (най-голямото количество под 5000 ft), избледнява с τ. → FEW…OVC.
 P(таван < 1500 ft): по коригирания таван и суровия ICON; P(< 200 ft): свързан
-  с мъглата (P видимост < 1000) и тавана; монотонност; ±1 ч изглаждане.
+  с мъглата (0.3 × P видимост < 1000, CLOUD["fog_factor_200"]) и тавана; монотонност; ±1 ч изглаждане.
+  Суровите стойности → p_cig1500_raw / p_cig200_raw.
+ВРЕМЕННА КАЛИБРОВКА (10.12.2026, решение на Илиан): смесване с постоянството,
+  P = w · METAR + (1 − w) · P_сурова, w = exp(−h / τ); τ = 3 ч (< 1500 ft), 15 ч (< 200 ft — моделните
+  източници за 200 ft нямат умение в архива, само ~8 летище-дни със събитие).
 CB/TCU: 0–6 ч от nowcast-а (конвективно ехо + мълнии в 16 km → CB, само ехо → TCU);
   после от ICON (основа < 5000 ft, връх > 6 km и CAPE > 500 → CB; връх 3–6 km → TCU).
 """
@@ -169,11 +173,14 @@ def compute(cols, metars, models, nowcast_ap, settings):
             a02 = 70.0 if (ceil is not None and ceil < 200) else 5.0
             if np.isfinite(ci_raw) and ci_raw < 200:
                 a02 = max(a02, 67.0)
-            a02 = max(a02, float(c.get("p_lt1000") or 0))     # мъгла ↔ таван < 200
+            # мъгла ↔ таван < 200: archive-metar (4 зими) — само 21–42 % от METAR с видимост < 1000 m
+            # имат таван < 200 ft → фактор, не равенство (решение на Илиан 10.12.2026)
+            a02 = max(a02, C.get("fog_factor_200", 1.0) * float(c.get("p_lt1000") or 0))
         p15.append(a15)
         p02.append(a02)
         cig_raw.append(ts)
 
+    pb = C.get("persist_blend")
     for k, c in enumerate(cols):
         ts = cig_raw[k]
         win = [j for j in range(len(cols)) if abs(cig_raw[j] - ts) <= 3600]
@@ -184,6 +191,15 @@ def compute(cols, metars, models, nowcast_ap, settings):
         if c.get("ceiling_ft") is not None and c["ceiling_ft"] < 200:
             a02 = max(a02, 60.0)
         a15 = max(a15, a02)
+        c["p_cig1500_raw"], c["p_cig200_raw"] = round(a15), round(a02)
+        # Temporary calibration (decision of Ilian 10.12.2026): blend with persistence,
+        # P = w * METAR + (1 - w) * P_raw, w = exp(-h / tau). See CLOUD["persist_blend"].
+        if pb and k > 0 and m0 is not None:
+            h = (ts - t0) / 3600
+            w15, w02 = math.exp(-h / pb["tau_1500_h"]), math.exp(-h / pb["tau_200_h"])
+            a15 = w15 * (100.0 if (cm is not None and cm < 1500) else 0.0) + (1 - w15) * a15
+            a02 = w02 * (100.0 if (cm is not None and cm < 200) else 0.0) + (1 - w02) * a02
+            a15 = max(a15, a02)
         c["p_cig1500"], c["p_cig200"] = round(a15), round(a02)
         c["cig1500"], c["cig200"] = _deg(a15), _deg(a02)
     return cols
