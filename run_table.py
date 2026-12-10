@@ -19,6 +19,7 @@ from src.process.phenomenon import compute as phenomenon, sat_guard
 from src.process.phase_cols import compute as phase_cols, apply_phase_to_wx
 from src.process.visibility import compute as visibility
 from src.process.cloud import compute as cloud
+from src.process import fog_scenario as fs
 
 
 def _metars(raw_list):
@@ -169,6 +170,38 @@ def print_table(a):
         print("  модел за мъгла: не се ползва (няма свеж fog.json)")
 
 
+def fog_scenarios(res, inp, now):
+    """Fog scenario tracking (shadow): never breaks the table."""
+    cfg = S.FOG_SCENARIO
+    try:
+        state = {}
+        if os.path.exists(cfg["state_file"]):
+            with open(cfg["state_file"], encoding="utf-8") as f:
+                state = json.load(f)
+        state, closed = fs.update(state, res, inp.get("metar") or {}, now, cfg)
+        with open(cfg["state_file"], "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False)
+        d = os.path.join(S.ARCHIVE_DIR, f"{now:%Y}", f"{now:%m}", f"{now:%d}")
+        os.makedirs(d, exist_ok=True)
+        for sc in closed:
+            with open(os.path.join(d, f"scenario_{sc['icao']}_{sc['X'][:13].replace(':', '')}.json"),
+                      "w", encoding="utf-8") as f:
+                json.dump(sc, f, ensure_ascii=False, indent=1)
+        out = {"schema": "fog_scenarios/1",
+               "generated_at": fs._iso(now),
+               "source": "airport-nowcast table.json + METAR (shadow, not shown in the table)",
+               "run": res.get("icon_run"),
+               "code_version": res.get("code_version"),
+               "airports": {icao: fs.summary(sc) | {"path": sc["path"]} for icao, sc in state.get("active", {}).items()},
+               "closed_this_run": [fs.summary(sc) for sc in closed]}
+        with open(os.path.join(S.OUTPUT_DIR, "scenarios.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+        for sc in state.get("active", {}).values():
+            print(f"[fog_scenario] {sc['icao']} X={sc['X']} {sc['status']}")
+    except Exception as e:  # shadow: report and continue
+        print(f"[fog_scenario] error: {type(e).__name__}: {e}")
+
+
 def main():
     icaos = [a.upper() for a in sys.argv[1:]] or S.ICAO_LIST
     now = dt.datetime.now(dt.timezone.utc)
@@ -182,6 +215,8 @@ def main():
     os.makedirs(d, exist_ok=True)
     with gzip.open(os.path.join(d, f"table_{now:%H%M}.json.gz"), "wt", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False)
+    if icaos == S.ICAO_LIST:
+        fog_scenarios(res, inp, now)
     for icao in icaos:
         print_table(res["airports"][icao])
 
