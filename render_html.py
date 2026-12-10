@@ -210,6 +210,8 @@ def panel(icao, a, meta, now, active):
         fog_txt += " · " + vi["fog_note"]
     if vi.get("nb_ifs_only"):
         fog_txt += " · ICON-EU е без видимост (DWD), околността е само от IFS"
+    if vi.get("fog_trend"):
+        fog_txt += " · рисково по METAR: T−Td ≤ 1, видимостта пада, тихо"
     src = a.get("phenomenon_source")
     src_txt = {"radar_ro": "радар (Румъния)", "radar_iabg": "радар (ИАБГ)", "h40b": "H40B (сателит)",
                "tr34": "радар TR34", "icon_ltg": "ICON + мълнии", "icon": "ICON"}.get(src, "няма — само модели")

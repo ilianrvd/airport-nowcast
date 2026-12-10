@@ -156,7 +156,8 @@ def print_table(a):
     vi = a.get("vis_info") or {}
     print(f"  околност: {vi.get('nb_points', 0)} точки след маската (суша, ±150 m)"
           + (f"; {vi['fog_note']}" if vi.get("fog_note") else "")
-          + ("; само IFS (ICON без видимост)" if vi.get("nb_ifs_only") else ""))
+          + ("; само IFS (ICON без видимост)" if vi.get("nb_ifs_only") else "")
+          + ("; рисково по METAR (T−Td ≤ 1, видимостта пада, тихо)" if vi.get("fog_trend") else ""))
     fm = a.get("fog_model")
     if fm:
         s, f = fm.get("summary") or {}, fm.get("flags") or {}

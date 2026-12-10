@@ -310,6 +310,14 @@ VIS = {
     # Ilian 06.12.2026. Archive 29.10-06.12, +3..+14 h, < 1000 m: LBSF POD 0.61 / FAR 0.67 / CSI 0.27 (table with
     # P >= 30: CSI 0.21), LBGO 0.44 / 0.75 / 0.19 (0.13), LBPD 0.86 / 0.91 / 0.09 (0.07). p ~ 1 - FAR in LBSF/LBGO.
     "ww_fog": {"codes": [45, 48], "p": 30, "match_min": 30},
+    # Temporary calibration (decision of Ilian 10.12.2026): blend P(< 1000 / < 2000 m) with persistence,
+    # P = w * METAR + (1 - w) * P_raw, w = exp(-h / tau_h). Archive 29.10-09.12 (tau chosen up to 21.11,
+    # checked after): BSS vs persistence for < 1000 m at 0.5 / 1 / 2 / 3 h from -0.58 / -0.23 / -0.15 / +0.03
+    # to +0.02 / +0.05 / +0.09 / +0.16. None switches it off. Replaced by the stage 2 regression.
+    "persist_blend": {"tau_h": 3.0},
+    # METAR trend toward fog -> note in the table only (not in P): T-Td <= dd_max, visibility falling,
+    # wind <= wind_max_kt. Archive: catches ~40 % of onsets at 0.5-2 h, but fog follows in only 4-11 %.
+    "trend_note": {"dd_max": 1.0, "wind_max_kt": 4},
 }
 
 # Облачност
