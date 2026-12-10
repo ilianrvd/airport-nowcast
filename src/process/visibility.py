@@ -14,7 +14,15 @@
      часовете с DYNAMIC не участват. Ако METAR вече е FG, води METAR.
 
 ВЕРОЯТНОСТ = максимум от явни източници (без сумиране, без изглаждане накрая).
-Източникът на максимума → p_src.
+Източникът на максимума → p_src. Суровата вероятност → p_lt1000_raw / p_lt2000_raw,
+всички източници → p_cand1000 / p_cand2000.
+ВРЕМЕННА КАЛИБРОВКА (10.12.2026, решение на Илиан): смесване с постоянството
+  P = w · METAR + (1 − w) · P_сурова, w = exp(−h / τ), τ = VIS["persist_blend"]["tau_h"] = 3 ч,
+  METAR = 100 при видимост под прага, иначе 0. Проба 29.10–09.12 (избор до 21.11, проверка след):
+  умение спрямо постоянството за < 1000 m на 0.5 / 1 / 2 / 3 ч: −0.58 / −0.23 / −0.15 / +0.03 →
+  +0.02 / +0.05 / +0.09 / +0.16. Заменя се от регресията в етап 2.
+ТЕНДЕНЦИЯ ПО METAR (само бележка, не влиза в P): T−Td ≤ 1, видимостта пада, вятър ≤ 4 kt →
+  fog_trend (в пробата хваща ~40 % от появите на 0.5–2 ч, но мъгла има само в 4–11 % от случаите).
   "околност"  дял на точките 5×5 (ICON + IFS, ~15 km) под прага; само суша;
               не участва в колона с валеж и до 6 ч при METAR ≥ 5 km с BKN/OVC
               на 1000–5000 ft (стратус над летището; 01.12.2026)
@@ -301,6 +309,12 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                        and np.isfinite(ic["nb"]["vis"]).any())
     nb_ifs_only = bool(mask is not None and ifs_s is not None and not icon_nb_vis)
 
+    # Persistence blend (temporary calibration) and the METAR trend note (note only, not in P)
+    pb = cfg.get("persist_blend")
+    tn = cfg.get("trend_note")
+    fog_trend = bool(tn and dd is not None and dd <= tn["dd_max"] and falling and m0
+                     and m0.get("wind_kt") is not None and m0["wind_kt"] <= tn["wind_max_kt"])
+
     for k, c in enumerate(cols):
         ts = dt.datetime.fromisoformat(c["time"]).timestamp()
         h = (ts - t0) / 3600
@@ -391,14 +405,31 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                 cand["стойност"] = P["value"]
             if cand:
                 src = max(cand, key=cand.get)
-                res[key] = (cand[src], src if cand[src] >= 1 else None)
+                res[key] = (cand[src], src if cand[src] >= 1 else None, cand)
             else:
-                res[key] = (None, None)
+                res[key] = (None, None, cand)
 
-        p2, s2 = res["2000"]
-        p1, s1 = res["1000"]
+        p2, s2, cand2 = res["2000"]
+        p1, s1, cand1 = res["1000"]
         if p1 is not None and p2 is not None and p1 > p2:
             p2, s2 = p1, s1
+        # raw probabilities (max of the sources) and every source, kept for verification and stage 2
+        c["p_lt2000_raw"] = None if p2 is None else round(p2)
+        c["p_lt1000_raw"] = None if p1 is None else round(p1)
+        c["p_cand2000"] = {n: round(v) for n, v in cand2.items()}
+        c["p_cand1000"] = {n: round(v) for n, v in cand1.items()}
+        # Temporary calibration (decision of Ilian 10.12.2026): blend with persistence,
+        # P = w * METAR + (1 - w) * P_raw, w = exp(-h / tau). See VIS["persist_blend"].
+        if pb and k > 0 and v_m is not None:
+            w = math.exp(-h / pb["tau_h"])
+            if p2 is not None:
+                p2 = w * (100.0 if v_m < 2000 else 0.0) + (1 - w) * p2
+                s2 = s2 if p2 >= 1 else None
+            if p1 is not None:
+                p1 = w * (100.0 if v_m < 1000 else 0.0) + (1 - w) * p1
+                s1 = s1 if p1 >= 1 else None
+            if p1 is not None and p2 is not None and p1 > p2:
+                p2, s2 = p1, s1
         c["p_lt2000"] = None if p2 is None else round(p2)
         c["p_lt1000"] = None if p1 is None else round(p1)
         c["p_src2000"], c["p_src1000"] = s2, s1
@@ -411,6 +442,8 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             "nb_points": int(mask.sum()) if mask is not None else 0,
             "contra": sorted(contra),
             "nb_ifs_only": nb_ifs_only,
+            "fog_trend": fog_trend,
+            "persist_tau_h": pb["tau_h"] if pb else None,
             "mosmix": None if mos is None else (mosmix or {}).get("airports", {}).get(icao, {}).get("issue")}
 
 

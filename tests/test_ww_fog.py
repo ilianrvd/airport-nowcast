@@ -26,7 +26,7 @@ def _run(ww_hours):
 def test_ww_fog_gives_source():
     c = _run({4})
     for h in (3.5, 4.0, 4.5):
-        assert c[h]["p_src1000"] == "ww" and c[h]["p_lt1000"] == S.VIS["ww_fog"]["p"]
+        assert c[h]["p_src1000"] == "ww" and c[h]["p_lt1000_raw"] == S.VIS["ww_fog"]["p"]
         assert c[h]["p_lt2000"] >= c[h]["p_lt1000"]
     assert c[2.0]["p_src1000"] != "ww" and c[6.0]["p_src1000"] != "ww"
 
