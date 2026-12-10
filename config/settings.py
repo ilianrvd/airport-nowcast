@@ -371,7 +371,11 @@ PHENOMENON = {
     "radar_sources": ["radar_ro", "radar_iabg"],   # тези „виждат“ слабия валеж
     "match_min": 15,             # колона ↔ срок от airports.json (± мин)
     "ts_max_lead_min": 30,       # мълниите важат за сроковете 0 и +30 мин
-    "metar_hold_h": 1.0,         # задържане на валежа от METAR при сателит/модел
+    # Temporary calibration (decision of Ilian 10.12.2026), archive 29.10-10.12, precipitation CSI:
+    # 0.5 h table 0.47 -> METAR 0.71, 1 h 0.47 -> 0.62; 3 h table 0.45 -> table OR METAR 0.50; after 3 h the table wins.
+    "dry_hold_h": 1.0,           # METAR without precipitation -> no precipitation up to 1 h (TS/VCTS stay); 0 = off
+    "metar_hold_h": 3.0,         # precipitation in METAR held up to 3 h with any source (was 1 h, satellite/model only)
+    "metar_ts_hold_h": 1.0,      # TS-only METAR group held up to 1 h with satellite/model (the old rule)
     "dz_hold_h": 2.0,            # DZ от METAR се задържа и при радар (не го вижда)
     # интензивност на дъжда (mm/h, WMO): под rain_min → няма валеж
     "rain_min": 0.1, "rain_moderate": 2.5, "rain_heavy": 7.6,

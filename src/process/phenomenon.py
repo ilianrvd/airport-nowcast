@@ -5,8 +5,15 @@
 - 0–6 ч: от airports.json на nowcasting-public (срокът с най-близко valid
   време, ± 15 мин). Интензивност по rate_mmh_3km (WMO за дъжд), SH при
   convective, TS / VCTS по мълниите в 8 / 16 km (само сроковете 0 и +30 мин).
-  Ако METAR има валеж, а източникът НЕ е радар и показва 0 → валежът от METAR
-  се задържа до 1 ч (сателитът и моделът пропускат слабия валеж).
+  ВРЕМЕННА КАЛИБРОВКА (10.12.2026, решение на Илиан):
+  - METAR без валеж → без валеж в колоните до PHENOMENON["dry_hold_h"] = 1 ч след METAR
+    (TS/VCTS от мълниите остават): валежът от nowcast-а при сух METAR се сбъдва в 13 % на 0.5 ч
+    и 21 % на 1 ч (H40B на юг, вирга при румънския радар);
+  - валежът от METAR се задържа до PHENOMENON["metar_hold_h"] = 3 ч при всеки източник
+    (радар, сателит, модели), когато той показва 0.
+  Архив 29.10–10.12, CSI на валежа: 0.5 ч таблица 0.47 → METAR 0.71; 1 ч 0.47 → 0.62;
+  3 ч таблица 0.45 → „таблица ИЛИ METAR“ 0.50; след 3 ч таблицата е по-добра (без промяна).
+  TS без валеж в METAR се задържа до metar_ts_hold_h = 1 ч, само при сателит/модел (както преди).
 - Извън nowcast-а (след +6 ч, или файлът липсва/стар): от моделите —
   валеж за часа (ICON + IFS + GFS, тегла като за вятъра), SH при дял на
   конвективния валеж в ICON > 0.5, TS при ww/weather_code 95–99.
@@ -103,6 +110,7 @@ def compute(metars, nowcast_ap, nc_meta, models, cols, now, settings):
     m_ok = m0 is not None and m0.get("time") is not None and \
         (now - m0["time"]).total_seconds() <= settings.METAR["stale_min"] * 60
     m_precip = _metar_precip(m0) if m_ok else []
+    m_rain = [g for g in m_precip if any(p in g for p in _PRECIP)]     # without TS-only groups
 
     leads = []
     source = None
@@ -131,6 +139,13 @@ def compute(metars, nowcast_ap, nc_meta, models, cols, now, settings):
             if abs(best["_ts"] - ts) <= c["match_min"] * 60:
                 L = best
 
+        # Temporary calibration (decision of Ilian 10.12.2026): METAR without precipitation → no
+        # precipitation up to dry_hold_h (TS/VCTS from lightning stay); precipitation in METAR is held
+        # up to metar_hold_h whatever the source says (radar, satellite or models).
+        age_h = (t - m0["time"]).total_seconds() / 3600 if m_ok else 99
+        dry_now = m_ok and not m_rain and age_h <= c.get("dry_hold_h", 0)
+        hold_rain = bool(m_rain) and age_h <= c["metar_hold_h"]
+
         if L is not None:
             rate = L.get("rate_mmh_3km")
             rate = float("nan") if rate is None else float(rate)
@@ -141,11 +156,12 @@ def compute(metars, nowcast_ap, nc_meta, models, cols, now, settings):
             # Ситнежът от нисък слоест облак често не се вижда и от радара →
             # METAR с DZ се задържа и при радар, и по-дълго.
             dz = any("DZ" in g for g in m_precip)
-            age_h = (t - m0["time"]).total_seconds() / 3600 if m_precip else 99
             hold = inten is None and m_precip and (
-                (dz and age_h <= c["dz_hold_h"]) or
-                (not is_radar and age_h <= c["metar_hold_h"]))
-            if hold:
+                (dz and age_h <= c["dz_hold_h"]) or hold_rain or
+                (not is_radar and age_h <= c["metar_ts_hold_h"]))
+            if dry_now:
+                out.append({"wx": _compose(None, False, ts_here, vcts), "src": "M", "rate": rate})
+            elif hold:
                 out.append({"wx": " ".join(m_precip), "src": "M", "rate": rate})
             else:
                 out.append({"wx": _compose(inten, bool(L.get("convective")), ts_here, vcts),
@@ -162,6 +178,11 @@ def compute(metars, nowcast_ap, nc_meta, models, cols, now, settings):
                       and conv_i / tot_i > c["conv_share"])
         ww = [_hour_value(s, "ww", ts) for s in models.values()]
         ts_here = sum(1 for w in ww if np.isfinite(w) and int(w) in c["ts_ww"]) >= 2
-        out.append({"wx": _compose(inten, shower, ts_here, False), "src": "N",
-                    "rate": None if not np.isfinite(rate) else round(rate, 2)})
+        rate_out = None if not np.isfinite(rate) else round(rate, 2)
+        if dry_now:
+            out.append({"wx": None, "src": "M", "rate": rate_out})
+        elif hold_rain and inten is None:
+            out.append({"wx": " ".join(m_rain), "src": "M", "rate": rate_out})
+        else:
+            out.append({"wx": _compose(inten, shower, ts_here, False), "src": "N", "rate": rate_out})
     return {"source": source if leads else None, "cols": out}
