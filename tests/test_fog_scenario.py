@@ -126,3 +126,14 @@ def test_no_fog_closes_after_window():
 def test_no_freeze_when_fog_already_observed():
     st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0, vis=200, wx=["FG"])]}, T0, CFG)
     assert not st["active"]
+
+
+def test_history_keeps_what_the_table_says_now():
+    st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0)]}, T0, CFG)
+    h = st["active"]["LBSF"]["history"][-1]["table_now"]
+    assert h["red"] == "2026-12-11T00:00:00Z" and h["p_raw_at_x"] == 60 and h["p_at_x"] == 90
+    later = T0 + dt.timedelta(hours=1)
+    st, _ = fs.update(st, _table(_cols(p=20)), {"LBSF": [_m(later)]}, later, CFG)   # the table dropped it
+    h = st["active"]["LBSF"]["history"][-1]["table_now"]
+    assert h["red"] is None and h["p_raw_at_x"] == 20 and h["p_raw_max_x2h"] == 20
+    assert st["active"]["LBSF"]["X"] == "2026-12-11T00:00:00Z"    # the frozen scenario stays

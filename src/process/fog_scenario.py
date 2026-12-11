@@ -224,12 +224,44 @@ def _fog_life(sc, obs, now, cfg):
     return False
 
 
-def _log(sc, now):
+def table_now(cols, X, now, cfg):
+    """What the table says in this run about the frozen event: its red hour now and P(< 1000) around X.
+    For the analysis: is the frozen scenario better than simply the latest table?"""
+    red = None
+    for c in cols or []:
+        if c.get("lead") == "METAR":
+            continue
+        t = _t(c["time"])
+        p = c["p_lt1000_raw"] if "p_lt1000_raw" in c else c.get("p_lt1000")
+        if t >= now and (t - now).total_seconds() <= cfg["lead_h"][1] * 3600 and (p or 0) >= cfg["p_red"]:
+            red = t
+            break
+    at_x, best, p_max = None, None, None
+    for c in cols or []:
+        if c.get("lead") == "METAR":
+            continue
+        t = _t(c["time"])
+        d = abs((t - X).total_seconds())
+        p = c["p_lt1000_raw"] if "p_lt1000_raw" in c else c.get("p_lt1000")
+        if d <= 7200 and p is not None:
+            p_max = p if p_max is None else max(p_max, p)
+        if d <= 1800 and (best is None or d < best):
+            best, at_x = d, c
+    return {"red": _iso(red),
+            "p_raw_at_x": at_x.get("p_lt1000_raw") if at_x else None,
+            "p_at_x": at_x.get("p_lt1000") if at_x else None,
+            "p_raw_max_x2h": p_max}
+
+
+def _log(sc, now, cols=None, cfg=None):
     """One line per run: how the scenario unfolds (for the analysis)."""
     h = sc.setdefault("history", [])
-    h.append({"at": _iso(now), "status": sc["status"], "phase": sc.get("phase", "before"),
-              "eta": sc.get("eta"), "steps_done": sum(1 for k in STEPS if sc["steps"].get(k)),
-              "last_obs": sc["obs"][-1]["time"] if sc["obs"] else None})
+    row = {"at": _iso(now), "status": sc["status"], "phase": sc.get("phase", "before"),
+           "eta": sc.get("eta"), "steps_done": sum(1 for k in STEPS if sc["steps"].get(k)),
+           "last_obs": sc["obs"][-1]["time"] if sc["obs"] else None}
+    if cfg is not None:
+        row["table_now"] = table_now(cols, _t(sc["X"]), now, cfg)
+    h.append(row)
 
 
 def summary(sc):
@@ -259,7 +291,7 @@ def update(state, table, metars_by_icao, now, cfg):
                     sc["obs"].append(o)
                     seen.add(o["time"])
             done = evaluate(sc, now, cfg)
-            _log(sc, now)
+            _log(sc, now, ap.get("cols"), cfg)
             if done:
                 closed.append(sc)
                 del active[icao]
@@ -275,7 +307,7 @@ def update(state, table, metars_by_icao, now, cfg):
         sc = freeze(icao, ap.get("cols") or [], now, X, cfg)
         sc["obs"] = [_obs(m) for m in ms[-1:]]
         evaluate(sc, now, cfg)
-        _log(sc, now)
+        _log(sc, now, ap.get("cols"), cfg)
         active[icao] = sc
         last_x[icao] = sc["X"]
     return state, closed
