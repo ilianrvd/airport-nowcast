@@ -1,0 +1,147 @@
+{
+ "icao": "LBGO",
+ "phenomenon": "fog",
+ "id": "LBGO-20261211T0600Z",
+ "X": "2026-12-11T06:00:00Z",
+ "frozen_at": "2026-12-11T02:12:54Z",
+ "path": [
+  {
+   "time": "2026-12-11T02:30:00Z",
+   "t": -0.11,
+   "td": -0.35,
+   "deficit": 0.2,
+   "wind_kt": 1,
+   "low_cloud": "SCT",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-11T03:00:00Z",
+   "t": -0.31,
+   "td": -0.63,
+   "deficit": 0.24,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-11T03:30:00Z",
+   "t": -0.62,
+   "td": -0.94,
+   "deficit": 0.21,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 35
+  },
+  {
+   "time": "2026-12-11T04:00:00Z",
+   "t": -0.93,
+   "td": -1.25,
+   "deficit": 0.17,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 35
+  },
+  {
+   "time": "2026-12-11T04:30:00Z",
+   "t": -1.1,
+   "td": -1.46,
+   "deficit": 0.19,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 35
+  },
+  {
+   "time": "2026-12-11T05:00:00Z",
+   "t": -1.28,
+   "td": -1.67,
+   "deficit": 0.19,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 35
+  },
+  {
+   "time": "2026-12-11T05:30:00Z",
+   "t": -1.35,
+   "td": -1.78,
+   "deficit": 0.22,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 35
+  },
+  {
+   "time": "2026-12-11T06:00:00Z",
+   "t": -1.43,
+   "td": -1.9,
+   "deficit": 0.24,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": 200,
+   "p_lt1000_raw": 50
+  },
+  {
+   "time": "2026-12-11T06:30:00Z",
+   "t": -0.84,
+   "td": -1.35,
+   "deficit": 0.35,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": 200,
+   "p_lt1000_raw": 50
+  },
+  {
+   "time": "2026-12-11T07:00:00Z",
+   "t": -0.24,
+   "td": -0.8,
+   "deficit": 0.46,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": 200,
+   "p_lt1000_raw": 50
+  }
+ ],
+ "obs": [
+  {
+   "time": "2026-12-11T02:00:00Z",
+   "vis_m": 1300,
+   "wx": [
+    "BR"
+   ],
+   "t": 0,
+   "td": 0,
+   "wind_kt": 0,
+   "ceiling_ft": null
+  },
+  {
+   "time": "2026-12-11T02:30:00Z",
+   "vis_m": 450,
+   "wx": [
+    "FG"
+   ],
+   "t": 0,
+   "td": -1,
+   "wind_kt": 0,
+   "ceiling_ft": 200
+  }
+ ],
+ "steps": {
+  "regime": "2026-12-11T02:00:00Z",
+  "path": "2026-12-11T02:00:00Z",
+  "saturation": null,
+  "signs": null,
+  "fog": "2026-12-11T02:30:00Z"
+ },
+ "status": "early",
+ "reason": null,
+ "eta": null,
+ "deviated_at": null,
+ "onset": "2026-12-11T02:30:00Z",
+ "closed_at": "2026-12-11T02:42:41Z",
+ "outcome": "fog"
+}
