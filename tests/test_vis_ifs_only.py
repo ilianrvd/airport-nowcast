@@ -45,13 +45,15 @@ def _run(**kw):
     return cols, info
 
 
-def test_ifs_only_not_capped_with_mosmix():
+def test_ifs_only_not_capped_with_mosmix(monkeypatch):
+    monkeypatch.setitem(S.VIS, "nb_icon_ceiling", None)      # ICON out without visibility (IFS only)
     cols, info = _run(icon_nb_vis=None)
     assert info["nb_ifs_only"]
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60   # after nb_stratus hold (6 h)
 
 
-def test_ifs_only_without_mosmix():
+def test_ifs_only_without_mosmix(monkeypatch):
+    monkeypatch.setitem(S.VIS, "nb_icon_ceiling", None)
     cols, info = _run(icon_nb_vis=None, with_mosmix=False)
     assert info["nb_ifs_only"]
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60

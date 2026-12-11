@@ -310,6 +310,11 @@ VIS = {
     # Ilian 06.12.2026. Archive 29.10-06.12, +3..+14 h, < 1000 m: LBSF POD 0.61 / FAR 0.67 / CSI 0.27 (table with
     # P >= 30: CSI 0.21), LBGO 0.44 / 0.75 / 0.19 (0.13), LBPD 0.86 / 0.91 / 0.09 (0.07). p ~ 1 - FAR in LBSF/LBGO.
     "ww_fog": {"codes": [45, 48], "p": 30, "match_min": 30},
+    # ICON neighbourhood without visibility (DWD, since 03.12.2026): the cell still counts by its ceiling
+    # (< ceiling_fog_m = cloud to the ground). "mean" = equal weights with IFS, as before 03.12; "max" = ICON
+    # can only raise; None = ICON out (IFS only). Decision of Ilian 11.12.2026 (case LBPD 11.12 23-01Z:
+    # ceiling < 60 m in 11-12 of 16 cells, neighbourhood 0 %).
+    "nb_icon_ceiling": "mean",
     # Temporary calibration (decision of Ilian 10.12.2026): blend P(< 1000 / < 2000 m) with persistence,
     # P = w * METAR + (1 - w) * P_raw, w = exp(-h / tau_h). Archive 29.10-09.12 (tau chosen up to 21.11,
     # checked after): BSS vs persistence for < 1000 m at 0.5 / 1 / 2 / 3 h from -0.58 / -0.23 / -0.15 / +0.03
