@@ -16,6 +16,9 @@ P(таван < 1500 ft): по коригирания таван и сурови�
 ВРЕМЕННА КАЛИБРОВКА (10.12.2026, решение на Илиан): смесване с постоянството,
   P = w · METAR + (1 − w) · P_сурова, w = exp(−h / τ); τ = 3 ч (< 1500 ft), 15 ч (< 200 ft — моделните
   източници за 200 ft нямат умение в архива, само ~8 летище-дни със събитие).
+ВРЕМЕННО (11.12.2026, решение на Илиан, до етап 2): стойността на тавана следва вероятността му —
+  P(< 200 ft) < 50 % → не под 200 ft; P(< 1500 ft) ≥ 50 % → най-много 1500 ft (и вместо „висока“).
+  Вероятностите не се пипат; суровата стойност → ceiling_ft_raw. CLOUD["value_follows_p"] = None изключва.
 CB/TCU: 0–6 ч от nowcast-а (конвективно ехо + мълнии в 16 km → CB, само ехо → TCU);
   после от ICON (основа < 5000 ft, връх > 6 km и CAPE > 500 → CB; връх 3–6 km → TCU).
 """
@@ -202,4 +205,27 @@ def compute(cols, metars, models, nowcast_ap, settings):
             a15 = max(a15, a02)
         c["p_cig1500"], c["p_cig200"] = round(a15), round(a02)
         c["cig1500"], c["cig200"] = _deg(a15), _deg(a02)
+        if k > 0:
+            _value_follows_p(c, C.get("value_follows_p"))
     return cols
+
+
+def _value_follows_p(c, vf):
+    """Temporary (decision of Ilian 11.12.2026, until stage 2): the ceiling value must not contradict its own
+    probability. P(< 200 ft) < p200_max -> value not below floor_ft; P(< 1500 ft) >= p1500_min -> value at most
+    cap_ft ("high" / no ceiling included). Probabilities are not changed. vf = None switches it off."""
+    if not vf:
+        return
+    v = c.get("ceiling_ft")
+    new = v
+    if v is not None and v < vf["floor_ft"] and c["p_cig200"] < vf["p200_max"]:
+        new = vf["floor_ft"]
+    elif (v is None or v > vf["cap_ft"]) and c["p_cig1500"] >= vf["p1500_min"]:
+        new = vf["cap_ft"]
+    if new == v:
+        return
+    c["ceiling_ft_raw"] = v
+    c["ceiling_ft"] = new
+    vv = (c.get("ceiling_txt") or "").startswith("VV")
+    c["ceiling_txt"] = f"VV {new:d}" if vv else str(new)
+    c["ceiling_adj"] = "p"

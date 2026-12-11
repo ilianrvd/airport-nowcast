@@ -346,6 +346,11 @@ CLOUD = {
     # < 1500 ft at 0.5 / 1 / 2 / 3 h from -0.14 / -0.02 / +0.05 / +0.15 to +0.08 / +0.14 / +0.23 / +0.28;
     # < 200 ft from -2.9 ... -0.8 to +0.02 ... +0.16 (only ~8 airport-days with the event). None = off.
     "persist_blend": {"tau_1500_h": 3.0, "tau_200_h": 15.0},
+    # Temporary (decision of Ilian 11.12.2026, until stage 2): the ceiling value follows its probability.
+    # P(< 200 ft) < p200_max -> value not below floor_ft; P(< 1500 ft) >= p1500_min -> value at most cap_ft
+    # (also instead of "high"). Probabilities unchanged. Case LBPD 11.12 23-01Z: 0 ft at 7 km vis with
+    # P(< 200 ft) 29-39 % (ICON cloud base 10-40 m only) -> 200 ft. None = off.
+    "value_follows_p": {"p200_max": 50, "floor_ft": 200, "p1500_min": 50, "cap_ft": 1500},
 }
 
 # Вероятност за видимост: максимум от явни източници (%), до калибрирането
