@@ -1,0 +1,346 @@
+{
+ "icao": "LBSF",
+ "phenomenon": "fog",
+ "id": "LBSF-20261211T0630Z",
+ "X": "2026-12-11T06:30:00Z",
+ "frozen_at": "2026-12-10T18:43:28Z",
+ "path": [
+  {
+   "time": "2026-12-10T19:00:00Z",
+   "t": 1.75,
+   "td": -0.17,
+   "deficit": 1.92,
+   "wind_kt": 7,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3000,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T19:30:00Z",
+   "t": 1.43,
+   "td": -0.38,
+   "deficit": 1.81,
+   "wind_kt": 6,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3100,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T20:00:00Z",
+   "t": 1.1,
+   "td": -0.59,
+   "deficit": 1.69,
+   "wind_kt": 5,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3200,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T20:30:00Z",
+   "t": 0.77,
+   "td": -0.79,
+   "deficit": 1.56,
+   "wind_kt": 5,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3300,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T21:00:00Z",
+   "t": 0.44,
+   "td": -0.99,
+   "deficit": 1.43,
+   "wind_kt": 4,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3400,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T21:30:00Z",
+   "t": -0.02,
+   "td": -1.33,
+   "deficit": 1.15,
+   "wind_kt": 4,
+   "low_cloud": "BKN",
+   "ceiling_ft": 3400,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T22:00:00Z",
+   "t": -0.47,
+   "td": -1.66,
+   "deficit": 0.99,
+   "wind_kt": 4,
+   "low_cloud": "SCT",
+   "ceiling_ft": 3500,
+   "p_lt1000_raw": 0
+  },
+  {
+   "time": "2026-12-10T22:30:00Z",
+   "t": -0.82,
+   "td": -1.96,
+   "deficit": 0.91,
+   "wind_kt": 3,
+   "low_cloud": "SCT",
+   "ceiling_ft": 3500,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-10T23:00:00Z",
+   "t": -1.16,
+   "td": -2.27,
+   "deficit": 0.84,
+   "wind_kt": 2,
+   "low_cloud": "SCT",
+   "ceiling_ft": 3600,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-10T23:30:00Z",
+   "t": -1.46,
+   "td": -2.5,
+   "deficit": 0.74,
+   "wind_kt": 2,
+   "low_cloud": "SCT",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T00:00:00Z",
+   "t": -1.75,
+   "td": -2.74,
+   "deficit": 0.67,
+   "wind_kt": 1,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T00:30:00Z",
+   "t": -1.94,
+   "td": -2.89,
+   "deficit": 0.61,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T01:30:00Z",
+   "t": -2.31,
+   "td": -3.15,
+   "deficit": 0.47,
+   "wind_kt": 2,
+   "low_cloud": "FEW",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T02:30:00Z",
+   "t": -2.59,
+   "td": -3.32,
+   "deficit": 0.34,
+   "wind_kt": 1,
+   "low_cloud": "SCT",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T03:30:00Z",
+   "t": -2.75,
+   "td": -3.41,
+   "deficit": 0.26,
+   "wind_kt": 1,
+   "low_cloud": "SCT",
+   "ceiling_ft": null,
+   "p_lt1000_raw": 30
+  },
+  {
+   "time": "2026-12-11T04:30:00Z",
+   "t": -2.89,
+   "td": -3.49,
+   "deficit": 0.19,
+   "wind_kt": 2,
+   "low_cloud": "SCT",
+   "ceiling_ft": 800,
+   "p_lt1000_raw": 33
+  },
+  {
+   "time": "2026-12-11T05:30:00Z",
+   "t": -2.96,
+   "td": -3.58,
+   "deficit": 0.2,
+   "wind_kt": 2,
+   "low_cloud": "SCT",
+   "ceiling_ft": 100,
+   "p_lt1000_raw": 33
+  },
+  {
+   "time": "2026-12-11T06:30:00Z",
+   "t": -2.32,
+   "td": -3.17,
+   "deficit": 0.48,
+   "wind_kt": 2,
+   "low_cloud": "SCT",
+   "ceiling_ft": 200,
+   "p_lt1000_raw": 53
+  }
+ ],
+ "obs": [
+  {
+   "time": "2026-12-10T18:30:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 8,
+   "ceiling_ft": 2900
+  },
+  {
+   "time": "2026-12-10T19:00:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 8,
+   "ceiling_ft": 2900
+  },
+  {
+   "time": "2026-12-10T19:30:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 7,
+   "ceiling_ft": 2300
+  },
+  {
+   "time": "2026-12-10T20:00:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 9,
+   "ceiling_ft": 2600
+  },
+  {
+   "time": "2026-12-10T20:30:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 6,
+   "ceiling_ft": 3500
+  },
+  {
+   "time": "2026-12-10T21:00:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 2,
+   "td": 0,
+   "wind_kt": 3,
+   "ceiling_ft": 3500
+  },
+  {
+   "time": "2026-12-10T21:30:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 1,
+   "td": 0,
+   "wind_kt": 3,
+   "ceiling_ft": null
+  },
+  {
+   "time": "2026-12-10T22:00:00Z",
+   "vis_m": 10000,
+   "wx": [],
+   "t": 1,
+   "td": 0,
+   "wind_kt": 2,
+   "ceiling_ft": 4100
+  },
+  {
+   "time": "2026-12-10T22:30:00Z",
+   "vis_m": 8000,
+   "wx": [],
+   "t": 0,
+   "td": -1,
+   "wind_kt": 3,
+   "ceiling_ft": 3100
+  },
+  {
+   "time": "2026-12-10T23:00:00Z",
+   "vis_m": 8000,
+   "wx": [],
+   "t": 0,
+   "td": -1,
+   "wind_kt": 2,
+   "ceiling_ft": 3200
+  },
+  {
+   "time": "2026-12-10T23:30:00Z",
+   "vis_m": 6000,
+   "wx": [],
+   "t": -2,
+   "td": -2,
+   "wind_kt": 5,
+   "ceiling_ft": 3600
+  },
+  {
+   "time": "2026-12-11T00:00:00Z",
+   "vis_m": 6000,
+   "wx": [],
+   "t": -1,
+   "td": -1,
+   "wind_kt": 2,
+   "ceiling_ft": 3600
+  },
+  {
+   "time": "2026-12-11T00:30:00Z",
+   "vis_m": 5000,
+   "wx": [
+    "BR"
+   ],
+   "t": -1,
+   "td": -2,
+   "wind_kt": 3,
+   "ceiling_ft": null
+  },
+  {
+   "time": "2026-12-11T01:00:00Z",
+   "vis_m": 5000,
+   "wx": [
+    "BR"
+   ],
+   "t": -2,
+   "td": -2,
+   "wind_kt": 3,
+   "ceiling_ft": null
+  },
+  {
+   "time": "2026-12-11T01:30:00Z",
+   "vis_m": 600,
+   "wx": [
+    "FZFG"
+   ],
+   "t": -4,
+   "td": -4,
+   "wind_kt": 0,
+   "ceiling_ft": null
+  }
+ ],
+ "steps": {
+  "regime": "2026-12-10T21:00:00Z",
+  "path": null,
+  "saturation": null,
+  "signs": null,
+  "fog": "2026-12-11T01:30:00Z"
+ },
+ "status": "early",
+ "reason": null,
+ "eta": null,
+ "deviated_at": null,
+ "onset": "2026-12-11T01:30:00Z",
+ "closed_at": "2026-12-11T01:42:41Z",
+ "outcome": "fog"
+}
