@@ -378,7 +378,9 @@ FOG_PROB = {
     "cf_collapse_factor": 0.6,    # ICON сваля облачността → фалшива мъгла
     "borderline_factor": 0.8,     # минималната видимост на модела е 900–1100 m (само за < 1000)
     "river": 25,                  # LBGO, речен режим, без валеж — долна граница
-    "value": 50,                  # изчислената видимост в колоната е под прага → поне УМЕР
+    # Was 50: computed value below the threshold -> at least УМЕР. Switched off 11.12.2026 (Ilian: the
+    # probability leads, the value follows it; archive 29.10-11.12: P 50-59 % with value < 1000 m -> 12 % fog).
+    "value": None,
     "degree": {"high": 60, "mid": 30},   # ВИС ≥ 60 > УМЕР ≥ 30 > НИС
 }
 

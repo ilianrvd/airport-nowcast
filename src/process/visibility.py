@@ -47,8 +47,8 @@
   "река"      LBGO с флаг river_regime, без валеж: 25.
   "ww"        ICON-EU ww 45/48 (мъгла) в клетката на летището в часа на колоната (± 30 мин):
               VIS["ww_fog"]["p"] = 30 и за двата прага (решение на Илиан 06.12.2026).
-  "стойност"  изчислената видимост в колоната е под прага: 50 (поне УМЕР),
-              за да не стои стойност под прага с ниска вероятност.
+  "стойност"  ИЗКЛЮЧЕН от 11.12.2026 (FOG_PROB["value"] = None): вероятността води, стойността не я
+              вдига (беше: стойност под прага → поне 50 %).
   Монотонност: P(< 1000) ≤ P(< 2000).
 
 ОБЛАСТ НА МОДЕЛА ЗА МЪГЛА: няма валеж (флаг precip и METAR), METAR няма
@@ -424,7 +424,9 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                 cand["ww"] = float(cfg["ww_fog"]["p"])
             if flags.get("river_regime") and not metar_precip and not flags.get("precip"):
                 cand["река"] = P["river"]
-            if k > 0 and c.get("vis_m") is not None and c["vis_m"] < thr:
+            # Source "стойност" switched off 11.12.2026 (Ilian: the probability leads, the value must not
+            # set it; archive: value < 1000 m with P raised to 50 % only by this source -> 12 % fog).
+            if P.get("value") and k > 0 and c.get("vis_m") is not None and c["vis_m"] < thr:
                 cand["стойност"] = P["value"]
             if cand:
                 src = max(cand, key=cand.get)
