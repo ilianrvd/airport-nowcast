@@ -21,6 +21,10 @@
   METAR = 100 при видимост под прага, иначе 0. Проба 29.10–09.12 (избор до 21.11, проверка след):
   умение спрямо постоянството за < 1000 m на 0.5 / 1 / 2 / 3 ч: −0.58 / −0.23 / −0.15 / +0.03 →
   +0.02 / +0.05 / +0.09 / +0.16. Заменя се от регресията в етап 2.
+ВРЕМЕННО (11.12.2026, решение на Илиан, до етап 2): стойността не пренебрегва P(< 1000 m) —
+  УМЕР и стойност > 4000 m → стойност − 3000 m; ВИС и стойност > 4500 m → стойност − 4000 m; BR при
+  нова стойност 1000–5000 m без валеж (под 1000 m — FG). Вероятностите не се пипат; суровата стойност → vis_m_raw.
+  VIS["value_follows_p"] = None изключва.
 ТЕНДЕНЦИЯ ПО METAR (само бележка, не влиза в P): T−Td ≤ 1, видимостта пада, вятър ≤ 4 kt →
   fog_trend (в пробата хваща ~40 % от появите на 0.5–2 ч, но мъгла има само в 4–11 % от случаите).
   "околност"  дял на точките 5×5 (ICON + IFS, ~15 km) под прага; само суша;
@@ -43,8 +47,8 @@
   "река"      LBGO с флаг river_regime, без валеж: 25.
   "ww"        ICON-EU ww 45/48 (мъгла) в клетката на летището в часа на колоната (± 30 мин):
               VIS["ww_fog"]["p"] = 30 и за двата прага (решение на Илиан 06.12.2026).
-  "стойност"  изчислената видимост в колоната е под прага: 50 (поне УМЕР),
-              за да не стои стойност под прага с ниска вероятност.
+  "стойност"  ИЗКЛЮЧЕН от 11.12.2026 (FOG_PROB["value"] = None): вероятността води, стойността не я
+              вдига (беше: стойност под прага → поне 50 %).
   Монотонност: P(< 1000) ≤ P(< 2000).
 
 ОБЛАСТ НА МОДЕЛА ЗА МЪГЛА: няма валеж (флаг precip и METAR), METAR няма
@@ -420,7 +424,9 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                 cand["ww"] = float(cfg["ww_fog"]["p"])
             if flags.get("river_regime") and not metar_precip and not flags.get("precip"):
                 cand["река"] = P["river"]
-            if k > 0 and c.get("vis_m") is not None and c["vis_m"] < thr:
+            # Source "стойност" switched off 11.12.2026 (Ilian: the probability leads, the value must not
+            # set it; archive: value < 1000 m with P raised to 50 % only by this source -> 12 % fog).
+            if P.get("value") and k > 0 and c.get("vis_m") is not None and c["vis_m"] < thr:
                 cand["стойност"] = P["value"]
             if cand:
                 src = max(cand, key=cand.get)
@@ -455,6 +461,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
         c["fog2000"] = _deg(p2, P)
         c["fog1000"] = _deg(p1, P)
 
+    _value_follows_p(cols, cfg.get("value_follows_p"))
     _consistency(cols)
     return {"fog_in_domain": in_domain, "fog_note": fog_note,
             "fog_offtrack": fog_off, "fog_clear_hold": clear_hold,
@@ -471,6 +478,30 @@ def _deg(p, P):
     if p is None:
         return None
     return "ВИС" if p >= P["degree"]["high"] else ("УМЕР" if p >= P["degree"]["mid"] else "НИС")
+
+
+def _value_follows_p(cols, vf):
+    """Temporary (decision of Ilian 11.12.2026, until stage 2): the value must not ignore P(< 1000 m).
+    Degree УМЕР (P >= mid) and value > mid_above_m -> value - mid_minus_m; ВИС (P >= high) and value >
+    high_above_m -> value - high_minus_m. BR is added when the new value is 1000-5000 m and there is no
+    precipitation (below 1000 m FG comes from _consistency). Probabilities are not changed; the raw value -> vis_m_raw. vf = None switches it off."""
+    if not vf:
+        return
+    for k, c in enumerate(cols):
+        if k == 0 or c.get("vis_m") is None or c.get("p_lt1000") is None:
+            continue
+        p, v = c["p_lt1000"], c["vis_m"]
+        if p >= vf["high"] and v > vf["high_above_m"]:
+            nv = v - vf["high_minus_m"]
+        elif vf["mid"] <= p < vf["high"] and v > vf["mid_above_m"]:
+            nv = v - vf["mid_minus_m"]
+        else:
+            continue
+        c["vis_m_raw"], c["vis_adj"] = v, "p"
+        c["vis_m"] = int(round(nv / 100.0) * 100) if nv < 5000 else int(round(nv / 1000.0) * 1000)
+        wx = c.get("wx") or ""
+        if 1000 <= c["vis_m"] < 5000 and "BR" not in wx and not any(x in wx for x in ("RA", "SN", "DZ", "FG")):
+            c["wx"] = (wx + " BR").strip()
 
 
 def _consistency(cols):

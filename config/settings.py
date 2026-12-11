@@ -315,6 +315,12 @@ VIS = {
     # can only raise; None = ICON out (IFS only). Decision of Ilian 11.12.2026 (case LBPD 11.12 23-01Z:
     # ceiling < 60 m in 11-12 of 16 cells, neighbourhood 0 %).
     "nb_icon_ceiling": "mean",
+    # Temporary (decision of Ilian 11.12.2026, until stage 2, "simple, not scientific"): the value must not
+    # ignore P(< 1000 m). УМЕР (P >= mid) and value > mid_above_m -> value - mid_minus_m (BR); ВИС (P >= high)
+    # and value > high_above_m -> value - high_minus_m. Probabilities unchanged. Archive 04-11.12: the value
+    # (MOSMIX/IFS) catches 8 % of the hours < 1000 m, P >= 30 catches 27 %. None = off.
+    "value_follows_p": {"mid": 30, "mid_above_m": 4000, "mid_minus_m": 3000,
+                        "high": 60, "high_above_m": 4500, "high_minus_m": 4000},
     # Temporary calibration (decision of Ilian 10.12.2026): blend P(< 1000 / < 2000 m) with persistence,
     # P = w * METAR + (1 - w) * P_raw, w = exp(-h / tau_h). Archive 29.10-09.12 (tau chosen up to 21.11,
     # checked after): BSS vs persistence for < 1000 m at 0.5 / 1 / 2 / 3 h from -0.58 / -0.23 / -0.15 / +0.03
@@ -372,7 +378,9 @@ FOG_PROB = {
     "cf_collapse_factor": 0.6,    # ICON сваля облачността → фалшива мъгла
     "borderline_factor": 0.8,     # минималната видимост на модела е 900–1100 m (само за < 1000)
     "river": 25,                  # LBGO, речен режим, без валеж — долна граница
-    "value": 50,                  # изчислената видимост в колоната е под прага → поне УМЕР
+    # Was 50: computed value below the threshold -> at least УМЕР. Switched off 11.12.2026 (Ilian: the
+    # probability leads, the value follows it; archive 29.10-11.12: P 50-59 % with value < 1000 m -> 12 % fog).
+    "value": None,
     "degree": {"high": 60, "mid": 30},   # ВИС ≥ 60 > УМЕР ≥ 30 > НИС
 }
 
