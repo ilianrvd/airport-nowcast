@@ -28,7 +28,10 @@
               на 1000–5000 ft (стратус над летището; 01.12.2026)
               (fr_land ≥ 0.5) с височина ±150 m от летището. За ICON клетка
               с облак до земята (ceiling < 60 m) се брои като под прага.
-              От 03.12.2026 ICON е без видимост → околността е само от IFS (бележка в таблицата).
+              От 03.12.2026 ICON е без видимост; от 11.12.2026 ICON клетката пак се брои по тавана
+              (< 60 m), VIS["nb_icon_ceiling"] = "mean" (равни тегла с IFS, както до 03.12) или "max";
+              None → околността е само от IFS. Случай LBPD 11.12: 11–12 от 16 клетки с таван < 60 m,
+              а околността даваше 0 %.
               Таванът при наличен MOSMIX (вариант B, PR #60) е махнат на 06.12.2026: в нощта
               05/06.12 сигналът от IFS в LBSF се оказа верен, а MOSMIX изпусна мъглата.
   "METAR"     100, ако METAR е под прага, избледнява с τ = 3 ч.
@@ -163,19 +166,29 @@ def _nb_fraction(ic_series, ifs_nb, mask, ts, thr, cfg, w=None, per_model=False,
     NaN, ако няма данни. per_model=True връща {"icon": f, "ifs": f} вместо средното."""
     w = w or {}
     fr, names = [], []
+    # ICON without visibility (DWD, since 03.12.2026): the cell still counts by its ceiling
+    # (cloud to the ground) — VIS["nb_icon_ceiling"] "mean" / "max"; None = ICON out without visibility.
+    ceil_mode = cfg.get("nb_icon_ceiling")
+    icon_ceil_only = False
     if ic_series is not None and ic_series.get("nb") is not None:
         nb = ic_series["nb"]
-        v = _row_at(ic_series["t"], nb["vis"], ts)
+        v = _row_at(ic_series["t"], nb["vis"], ts) if nb["vis"].size else None
         c = _row_at(ic_series["t"], nb["ceiling"], ts) if nb["ceiling"].size else None
-        if v is not None:
+        if c is not None and ceiling_ref == "msl":    # ceiling над морето → над терена на клетката
+            c = c - nb["hsurf"]
+        has_v = v is not None and bool((mask & np.isfinite(v)).any())
+        if has_v:
             ok = mask & np.isfinite(v)
+            low = v < thr
+            if c is not None:
+                low = low | (np.isfinite(c) & (c < cfg["ceiling_fog_m"]))
+            fr.append(float(low[ok].mean())); names.append("icon")
+        elif ceil_mode and c is not None:
+            ok = mask & np.isfinite(c)
             if ok.any():
-                low = v < thr
-                if c is not None:
-                    if ceiling_ref == "msl":          # ceiling над морето → над терена на клетката
-                        c = c - nb["hsurf"]
-                    low = low | (np.isfinite(c) & (c < cfg["ceiling_fog_m"]))
+                low = c < cfg["ceiling_fog_m"]
                 fr.append(float(low[ok].mean())); names.append("icon")
+                icon_ceil_only = True
     if ifs_nb is not None:
         v = _row_at(ifs_nb["t"], ifs_nb["vis"], ts)
         if v is not None:
@@ -186,6 +199,8 @@ def _nb_fraction(ic_series, ifs_nb, mask, ts, thr, cfg, w=None, per_model=False,
         return dict(zip(names, fr))
     if not fr:
         return float("nan")
+    if icon_ceil_only and ceil_mode == "max":
+        return float(max(fr))
     ws = [w.get(n, 1.0) for n in names]
     return float(np.average(fr, weights=ws)) if sum(ws) > 0 else float(np.mean(fr))
 
@@ -304,10 +319,14 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             return not (nb_pct is not None and nb_pct >= G["support_nb"])
         return False
 
-    # ICON neighbourhood without visibility → the neighbourhood is IFS only (for the table note)
+    # ICON neighbourhood without visibility → ICON by ceiling only (VIS["nb_icon_ceiling"]) or IFS only (table note)
     icon_nb_vis = bool(ic is not None and ic.get("nb") is not None and ic["nb"]["vis"].size
                        and np.isfinite(ic["nb"]["vis"]).any())
-    nb_ifs_only = bool(mask is not None and ifs_s is not None and not icon_nb_vis)
+    icon_nb_ceil = bool(not icon_nb_vis and cfg.get("nb_icon_ceiling") and ic is not None
+                        and ic.get("nb") is not None and ic["nb"]["ceiling"].size
+                        and np.isfinite(ic["nb"]["ceiling"]).any())
+    nb_ifs_only = bool(mask is not None and ifs_s is not None and not icon_nb_vis and not icon_nb_ceil)
+    nb_icon_ceiling_only = bool(mask is not None and icon_nb_ceil)
 
     # Persistence blend (temporary calibration) and the METAR trend note (note only, not in P)
     pb = cfg.get("persist_blend")
@@ -442,6 +461,7 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
             "nb_points": int(mask.sum()) if mask is not None else 0,
             "contra": sorted(contra),
             "nb_ifs_only": nb_ifs_only,
+            "nb_icon_ceiling_only": nb_icon_ceiling_only,
             "fog_trend": fog_trend,
             "persist_tau_h": pb["tau_h"] if pb else None,
             "mosmix": None if mos is None else (mosmix or {}).get("airports", {}).get(icao, {}).get("issue")}

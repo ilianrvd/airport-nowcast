@@ -105,7 +105,7 @@ def from_icon(icon: dict, icao: str) -> dict:
 
 def _nb_icon(nb):
     """Околността на ICON: {"hsurf", "fr_land" (по клетки), "vis", "ceiling" (време × клетки)}."""
-    if not nb or not nb.get("vis"):
+    if not nb or not (nb.get("vis") or nb.get("ceiling")):
         return None
     ncell = len(nb.get("hsurf") or [])
     def mat(x):
@@ -113,7 +113,7 @@ def _nb_icon(nb):
         return np.array([[np.nan if v is None else v for v in row] if row else [np.nan] * ncell
                          for row in x], dtype=float).reshape(len(x), ncell)
     return {"hsurf": _arr(nb["hsurf"]), "fr_land": _arr(nb["fr_land"]),
-            "vis": mat(nb["vis"]), "ceiling": mat(nb.get("ceiling") or [])}
+            "vis": mat(nb.get("vis") or []), "ceiling": mat(nb.get("ceiling") or [])}
 
 
 def from_openmeteo(om: dict, icao: str) -> dict:

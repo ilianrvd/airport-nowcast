@@ -210,6 +210,8 @@ def panel(icao, a, meta, now, active):
         fog_txt += " · " + vi["fog_note"]
     if vi.get("nb_ifs_only"):
         fog_txt += " · ICON-EU е без видимост (DWD), околността е само от IFS"
+    elif vi.get("nb_icon_ceiling_only"):
+        fog_txt += " · ICON-EU е без видимост (DWD), в околността ICON е само по тавана"
     if vi.get("fog_trend"):
         fog_txt += " · рисково по METAR: T−Td ≤ 1, видимостта пада, тихо"
     src = a.get("phenomenon_source")
