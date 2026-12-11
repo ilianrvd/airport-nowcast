@@ -70,19 +70,49 @@ def test_cloud_outside_window_ignored():
     assert st["active"]["LBSF"]["status"] != "deviating"
 
 
-def test_fog_closes_verified_or_early():
+def test_fog_onset_then_followed_until_it_lifts():
     st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0)]}, T0, CFG)
     on = T0 + dt.timedelta(hours=5, minutes=30)
-    st, closed = fs.update(st, _table(_cols()), {"LBSF": [_m(on, vis=200, wx=["FG"])]},
-                           on + dt.timedelta(minutes=5), CFG)
-    assert closed[0]["outcome"] == "fog" and closed[0]["status"] == "verified"
-    assert "LBSF" not in st["active"]
+    ms = [_m(on, vis=200, wx=["FG"])]
+    st, closed = fs.update(st, _table(_cols()), {"LBSF": ms}, on + dt.timedelta(minutes=5), CFG)
+    sc = st["active"]["LBSF"]
+    assert not closed and sc["status"] == "verified" and sc["phase"] == "fog" and sc["onset"]
+    ms += [_m(on + dt.timedelta(hours=3), vis=100, wx=["FZFG"]),
+           _m(on + dt.timedelta(hours=6), vis=3000, wx=["BR"]),
+           _m(on + dt.timedelta(hours=6, minutes=30), vis=6000)]
+    st, closed = fs.update(st, _table(_cols()), {"LBSF": ms}, on + dt.timedelta(hours=6, minutes=35), CFG)
+    sc = closed[0]
+    assert sc["outcome"] == "fog" and sc["phase"] == "closed"
+    assert sc["fog_end"] == fs._iso(on + dt.timedelta(hours=6)) and sc["fog_hours"] == 6.0
+    assert sc["fog_min_vis_m"] == 100
+    assert [h["phase"] for h in sc["history"]] == ["before", "fog", "closed"]
 
+
+def test_fog_early_onset():
     st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0)]}, T0, CFG)
     on = T0 + dt.timedelta(hours=3)
-    st, closed = fs.update(st, _table(_cols()), {"LBSF": [_m(on, vis=200, wx=["FG"])]},
-                           on + dt.timedelta(minutes=5), CFG)
-    assert closed[0]["status"] == "early"
+    st, _ = fs.update(st, _table(_cols()), {"LBSF": [_m(on, vis=200, wx=["FG"])]},
+                      on + dt.timedelta(minutes=5), CFG)
+    assert st["active"]["LBSF"]["status"] == "early"
+
+
+def test_signs_well_before_x_mean_ahead():
+    st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0, t_c=3, td=0)]}, T0, CFG)
+    assert st["active"]["LBSF"]["status"] == "on_track"
+    br = T0 + dt.timedelta(hours=2)
+    st, _ = fs.update(st, _table(_cols()), {"LBSF": [_m(br, vis=4000, wx=["BR"])]},
+                      br + dt.timedelta(minutes=5), CFG)
+    sc = st["active"]["LBSF"]
+    assert sc["steps"]["signs"] == fs._iso(br)
+    assert sc["status"] == "early" and sc["eta"] == fs._iso(br + dt.timedelta(hours=1.5))
+
+
+def test_signs_close_to_x_stay_on_track():
+    st, _ = fs.update({}, _table(_cols()), {"LBSF": [_m(T0, t_c=3, td=0)]}, T0, CFG)
+    br = T0 + dt.timedelta(hours=5)
+    st, _ = fs.update(st, _table(_cols()), {"LBSF": [_m(br, vis=4000, wx=["BR"], t_c=-1.5, td=-1.6)]},
+                      br + dt.timedelta(minutes=5), CFG)
+    assert st["active"]["LBSF"]["status"] == "on_track"
 
 
 def test_no_fog_closes_after_window():
@@ -90,6 +120,7 @@ def test_no_fog_closes_after_window():
     end = T0 + dt.timedelta(hours=6 + CFG["close_after_h"], minutes=1)
     st, closed = fs.update(st, _table(_cols()), {"LBSF": [_m(T0)]}, end, CFG)
     assert closed[0]["outcome"] == "no_fog" and closed[0]["status"] == "not_verified"
+    assert closed[0]["phase"] == "closed"
 
 
 def test_no_freeze_when_fog_already_observed():
