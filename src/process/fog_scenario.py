@@ -103,18 +103,22 @@ def evaluate(sc, now, cfg):
     """Update steps/status of an open scenario from its observations. Returns True if it closes."""
     X = _t(sc["X"])
     obs = sorted(sc["obs"], key=lambda o: o["time"])
-    for o in obs:
-        if is_fog(o):
-            on = _t(o["time"])
-            sc["steps"]["fog"] = o["time"]
-            sc["onset"] = o["time"]
-            sc["status"] = "early" if on < X - dt.timedelta(hours=cfg["early_h"]) else "verified"
-            sc["outcome"] = "fog"
-            sc["closed_at"] = _iso(now)
-            return True
+    if sc.get("onset") is None:
+        for o in obs:
+            if is_fog(o):
+                on = _t(o["time"])
+                sc["steps"]["fog"] = o["time"]
+                sc["onset"] = o["time"]
+                sc["status"] = "early" if on < X - dt.timedelta(hours=cfg["early_h"]) else "verified"
+                sc["outcome"] = "fog"
+                sc["eta"] = None
+                break
+    if sc.get("onset") is not None:
+        return _fog_life(sc, obs, now, cfg)
     if now >= X + dt.timedelta(hours=cfg["close_after_h"]):
         sc["outcome"] = "no_fog"
         sc["closed_at"] = _iso(now)
+        sc["phase"] = "closed"
         if sc["status"] not in ("deviating",):
             sc["status"] = "not_verified"
         return True
@@ -150,11 +154,12 @@ def evaluate(sc, now, cfg):
         if dm is not None and dp is not None and abs(dm - dp) <= cfg["deficit_tol"] and tl <= 4 \
                 and sc["steps"]["path"] is None:
             sc["steps"]["path"] = o["time"]
-        if tl <= 2 and sc["steps"]["saturation"] is None and dm is not None and dm <= cfg["sat_deficit"] \
+        # saturation and first signs count at any time after the freeze (models are often late)
+        if sc["steps"]["saturation"] is None and dm is not None and dm <= cfg["sat_deficit"] \
                 and o.get("wind_kt") is not None and o["wind_kt"] <= cfg["sat_wind_kt"]:
             sc["steps"]["saturation"] = o["time"]
         wx = [w.lstrip("+-") for w in o.get("wx") or []]
-        if tl <= 2.5 and sc["steps"]["signs"] is None and (
+        if sc["steps"]["signs"] is None and (
                 "BR" in wx or (o.get("vis_m") is not None and o["vis_m"] < cfg["signs_vis_m"])):
             sc["steps"]["signs"] = o["time"]
         prev.append(o)
@@ -179,15 +184,60 @@ def evaluate(sc, now, cfg):
                 eta = t + dt.timedelta(hours=min(6.0, max(0.0, (dm - cfg["sat_deficit"]) / rate)))
                 if eta > X + dt.timedelta(minutes=30):
                     sc["status"], sc["eta"] = "late", _iso(eta)
+    # ahead of the path: first signs (BR / < 5000 m) well before X → fog expected earlier.
+    # Saturation alone is only recorded: a 1 °C deficit for hours is common without fog.
+    ahead = None
+    last = obs[-1] if obs else None
+    still = last is not None and ("BR" in [w.lstrip("+-") for w in last.get("wx") or []] or (
+        last.get("vis_m") is not None and last["vis_m"] < cfg["signs_vis_m"]))
+    if sc["steps"]["signs"] and still:   # only while the signs last
+        ahead = _t(sc["steps"]["signs"]) + dt.timedelta(hours=cfg["signs_to_fog_h"])
+    if ahead is not None and ahead < X - dt.timedelta(hours=cfg["early_h"]):
+        sc["status"], sc["eta"] = "early", _iso(max(ahead, now))
     if now > X and sc["status"] == "on_track":
         sc["status"] = "late"
     return False
+
+
+def _fog_life(sc, obs, now, cfg):
+    """After onset: follow the fog until it lifts (consecutive non-fog METAR) or max_fog_h."""
+    on = _t(sc["onset"])
+    after = [o for o in obs if _t(o["time"]) >= on]
+    vis = [o["vis_m"] for o in after if is_fog(o) and o.get("vis_m") is not None]
+    sc["fog_min_vis_m"] = min(vis) if vis else None
+    sc["phase"] = "fog"
+    run, first = 0, None
+    for o in after:
+        if is_fog(o):
+            run, first = 0, None
+            continue
+        run += 1
+        first = first or o["time"]
+        if run >= cfg["consecutive"] and sc.get("fog_end") is None:
+            sc["fog_end"] = first
+    if sc.get("fog_end") or now >= on + dt.timedelta(hours=cfg["max_fog_h"]):
+        sc["phase"] = "closed"
+        sc["closed_at"] = _iso(now)
+        if sc.get("fog_end"):
+            sc["fog_hours"] = round((_t(sc["fog_end"]) - on).total_seconds() / 3600, 1)
+        return True
+    return False
+
+
+def _log(sc, now):
+    """One line per run: how the scenario unfolds (for the analysis)."""
+    h = sc.setdefault("history", [])
+    h.append({"at": _iso(now), "status": sc["status"], "phase": sc.get("phase", "before"),
+              "eta": sc.get("eta"), "steps_done": sum(1 for k in STEPS if sc["steps"].get(k)),
+              "last_obs": sc["obs"][-1]["time"] if sc["obs"] else None})
 
 
 def summary(sc):
     done = sum(1 for k in STEPS if sc["steps"].get(k))
     return {k: sc[k] for k in ("id", "icao", "phenomenon", "X", "frozen_at", "status", "reason", "eta",
                                "deviated_at", "onset", "closed_at", "outcome", "steps")} | {
+        "phase": sc.get("phase", "before"), "fog_end": sc.get("fog_end"), "fog_hours": sc.get("fog_hours"),
+        "fog_min_vis_m": sc.get("fog_min_vis_m"),
         "steps_done": done, "steps_total": len(STEPS)}
 
 
@@ -208,7 +258,9 @@ def update(state, table, metars_by_icao, now, cfg):
                 if o["time"] not in seen and _t(o["time"]) >= _t(sc["frozen_at"]) - dt.timedelta(minutes=40):
                     sc["obs"].append(o)
                     seen.add(o["time"])
-            if evaluate(sc, now, cfg):
+            done = evaluate(sc, now, cfg)
+            _log(sc, now)
+            if done:
                 closed.append(sc)
                 del active[icao]
             continue
@@ -223,6 +275,7 @@ def update(state, table, metars_by_icao, now, cfg):
         sc = freeze(icao, ap.get("cols") or [], now, X, cfg)
         sc["obs"] = [_obs(m) for m in ms[-1:]]
         evaluate(sc, now, cfg)
+        _log(sc, now)
         active[icao] = sc
         last_x[icao] = sc["X"]
     return state, closed
