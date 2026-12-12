@@ -455,6 +455,11 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                 s1 = s1 if p1 >= 1 else None
             if p1 is not None and p2 is not None and p1 > p2:
                 p2, s2 = p1, s1
+        # "Now" column = the observation: P is 100 / 0 from the METAR, not the max of the forecast sources
+        # (LBBG 12.12 18:42Z: METAR 6000 -RASN, MOSMIX VV10 45 % -> "УМЕР" for fog in the now column).
+        if k == 0 and v_m is not None:
+            p2, s2 = (100.0, "METAR") if v_m < 2000 else (0.0, None)
+            p1, s1 = (100.0, "METAR") if v_m < 1000 else (0.0, None)
         c["p_lt2000"] = None if p2 is None else round(p2)
         c["p_lt1000"] = None if p1 is None else round(p1)
         c["p_src2000"], c["p_src1000"] = s2, s1
