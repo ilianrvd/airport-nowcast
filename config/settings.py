@@ -275,11 +275,14 @@ WIND = {"vrb_below_kt": 3, "gust_show_diff_kt": 10,
 VIS = {
     "max_m": 10000,
     # Без станция на MOSMIX (03.12.2026): стойността е средно от ALADIN и IFS (по 0.5), решение на Илиан
-    "aladin_icao": ["LBGO"],
-    # Тегла на моделите в стойността по летище (останалите — по 1). LBSF: MOSMIX е градската станция
-    # 15614 (НИМХ, 5.7 km; по-топла, по-рядка мъгла) — не е представителен за летището; IFS носи повече
-    # сигнал за мъгла (архив 01.11–03.12, < 1000 m: POD 0.36 срещу 0.14 за ALADIN). Решение на Илиан 06.12.2026.
-    "base_w": {"LBSF": {"ifs": 2.0, "mosmix": 1.0}},
+    # LBSF (13.12.2026): ALADIN вместо MOSMIX — архив 06–13.12, 1–12 ч, < 1000 m (23 часа):
+    # IFS 2 : MOSMIX 1 CSI 0.00 (MOSMIX нито веднъж < 1000 m), IFS 2 : ALADIN 1 POD 0.65 / FAR 0.44 / CSI 0.43.
+    "aladin_icao": ["LBGO", "LBSF"],
+    # MOSMIX does not take part at all (value and P) at these airports: 15614 is the city station (NIMH), fog is rare there.
+    "mosmix_off": ["LBSF"],
+    # Тегла на моделите в стойността по летище (останалите — по 1). LBSF: IFS 2 : ALADIN 1 (13.12.2026;
+    # до 13.12 IFS 2 : MOSMIX 1, решение 06.12.2026).
+    "base_w": {"LBSF": {"ifs": 2.0, "aladin": 1.0}},
     "tau_h": 3.0,                       # корекция от METAR (лог-скала)
     # Модел за мъгла като коректор
     "fog_shift_h": 2.0,                 # моделът подранява ~2 ч → кривата се измества напред

@@ -5,8 +5,8 @@
   1. лог-средно на ICON, MOSMIX и IFS (GFS не участва), до 10 km;
      от 03.12.2026 ICON няма VIS (DWD) и MOSMIX заема мястото му; LBGO няма станция →
      средно от ALADIN и IFS (VIS["aladin_icao"], решение на Илиан 03.12.2026);
-     LBSF: тегла IFS 2 : MOSMIX 1 (VIS["base_w"], решение на Илиан 06.12.2026 — MOSMIX е
-     градската станция 15614 и не е представителен за летището);
+     LBSF: IFS 2 : ALADIN 1, без MOSMIX (VIS["base_w"], VIS["mosmix_off"],
+     13.12.2026 — MOSMIX е градската станция 15614, в архива 06–13.12 не дава < 1000 m);
   2. корекция от METAR в лог-скала, избледнява с τ = 3 ч;
   3. валеж → min(стойност, видимост при валеж по тип и интензивност);
   4. модел за мъгла — само В СВОЯТА ОБЛАСТ (виж по-долу): изместване +2 ч,
@@ -220,7 +220,7 @@ def ifs_nb_series(inp_ifs_nb, icao):
 
 def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, mosmix=None):
     cfg, P = settings.VIS, settings.FOG_PROB
-    mos = mosmix_series(mosmix, icao)
+    mos = None if icao in cfg.get("mosmix_off", []) else mosmix_series(mosmix, icao)
     models = dict(models)                # само за видимостта; другите елементи не виждат промените
     if mos is not None:
         models["mosmix"] = mos
