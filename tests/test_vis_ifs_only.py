@@ -65,12 +65,20 @@ def test_icon_with_visibility():
     assert max(c["p_lt2000"] for c in cols[7:]) >= 60
 
 
-def test_lbsf_value_weights_ifs2_mosmix1():
+def test_lbsf_value_weights_ifs2_aladin1():
     from src.process.visibility import _base_vis
     import math
     ts = TS[3]
     models = {"ifs": {"t": TS, "vis": np.full(len(TS), 1000.0)},
-              "mosmix": {"t": TS, "vis": np.full(len(TS), 8000.0)}}
+              "aladin": {"t": TS, "vis": np.full(len(TS), 8000.0)}}
     v = _base_vis(models, ts, 10000, None, S.VIS["base_w"]["LBSF"])
     assert abs(v - math.exp((2 * math.log(1000) + math.log(8000)) / 3)) < 1   # 2000 m
     assert abs(_base_vis(models, ts, 10000) - math.sqrt(1000 * 8000)) < 1     # equal weights elsewhere
+
+
+def test_lbsf_without_mosmix():
+    assert "LBSF" in S.VIS["mosmix_off"] and "LBSF" in S.VIS["aladin_icao"]
+    cols, metars, models, ifs_nb, mos = _inputs(icon_nb_vis=None, ifs_low_share=0.0)
+    mos["airports"][ICAO]["p_lt1000"] = [45.0] * len(TIMES)
+    compute(ICAO, cols, metars, models, None, False, S, ifs_nb=ifs_nb, mosmix=mos)
+    assert all("MOSMIX" not in (c.get("p_cand1000") or {}) for c in cols)
