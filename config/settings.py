@@ -318,6 +318,12 @@ VIS = {
     # can only raise; None = ICON out (IFS only). Decision of Ilian 11.12.2026 (case LBPD 11.12 23-01Z:
     # ceiling < 60 m in 11-12 of 16 cells, neighbourhood 0 %).
     "nb_icon_ceiling": "mean",
+    # Temporary, until model A of stage 2 (decision of Ilian 14.12.2026): IFS out of the neighbourhood source of
+    # P(< 1000 / < 2000 m), ICON alone. Archive 31.10-14.12 (replay with the current code): the IFS share has a flat
+    # reliability (30-60 % of the cells -> 6 % fog, >= 60 % -> 8 %), NNLS weight 0; without IFS Brier for
+    # P(< 1000) all airports -0.0006 (95 % CI below 0), LBSF -0.0013; December alone neutral. The value, the
+    # "contra" rule and the fog-model guard still use IFS. True = as before.
+    "nb_p_ifs": False,
     # Temporary (decision of Ilian 11.12.2026, until stage 2, "simple, not scientific"): the value must not
     # ignore P(< 1000 m). УМЕР (P >= mid) and value > mid_above_m -> value - mid_minus_m (BR); ВИС (P >= high)
     # and value > high_above_m -> value - high_minus_m. Probabilities unchanged. Archive 04-11.12: the value

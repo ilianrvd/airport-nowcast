@@ -398,7 +398,9 @@ def compute(icao, cols, metars, models, fog_ap, fog_ok, settings, ifs_nb=None, m
                 if np.isfinite(pm):
                     cand["MOSMIX"] = pm
             if mask is not None and not precip_col:
-                f = _nb_fraction(ic, ifs_s, mask, ts, thr, cfg, w=wts(h), ceiling_ref=settings.CEILING_REF)
+                # IFS out of the neighbourhood source of P (temporary, VIS["nb_p_ifs"] = False, see settings)
+                f = _nb_fraction(ic, ifs_s if cfg.get("nb_p_ifs", True) else None, mask, ts, thr, cfg,
+                                 w=wts(h), ceiling_ref=settings.CEILING_REF)
                 if np.isfinite(f):
                     cand["околност"] = 100.0 * f
             if pv is not None and pv < thr:

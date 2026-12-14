@@ -7,6 +7,15 @@ import config.settings as S
 from src.process.visibility import compute
 from tests.test_vis_ifs_only import _inputs, ICAO, N
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _ifs_in_neighbourhood(monkeypatch):
+    """These tests cover IFS in the neighbourhood source of P (VIS["nb_p_ifs"] = True, as before 14.12.2026)."""
+    monkeypatch.setitem(S.VIS, "nb_p_ifs", True)
+
+
 
 def _run(icon_low_share, ifs_low_share):
     cols, metars, models, ifs_nb, mos = _inputs(icon_nb_vis=None, ifs_low_share=ifs_low_share, with_mosmix=False)
