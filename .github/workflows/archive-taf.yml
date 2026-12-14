@@ -1,0 +1,67 @@
+# TAF archive (branch archive-taf) from OGIMET — tools/archive_taf.py, docs/formats/taf_archive.md.
+# Started daily from cron-job.org (POST .../actions/workflows/archive-taf.yml/dispatches {"ref":"main"}),
+# the GitHub schedule is only a backup (it skips runs). A re-run is harmless: months are merged.
+name: archive-taf
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "От дата (YYYY-MM-DD); празно = текущият месец (или 2026-10-28, ако клонът е нов)"
+        required: false
+      to:
+        description: "До дата (YYYY-MM-DD); празно = днес"
+        required: false
+  schedule:
+    - cron: "17 5 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-taf
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Пакети
+        run: pip install "requests>=2.31,<3"
+
+      - name: Клон archive-taf
+        run: |
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads origin archive-taf >/dev/null; then
+            git clone --depth 1 --branch archive-taf "$URL" arch
+          else
+            mkdir arch && cd arch && git init -b archive-taf && git remote add origin "$URL"
+          fi
+
+      - name: TAF от OGIMET
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          ARGS=""
+          [ -n "$FROM" ] && ARGS="$ARGS --from $FROM"
+          [ -n "$TO" ] && ARGS="$ARGS --to $TO"
+          python tools/archive_taf.py --out arch $ARGS
+
+      - name: Commit
+        if: always()
+        run: |
+          cd arch
+          [ -d taf ] || exit 0
+          git config user.name  "airport-nowcast bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "TAF $(date -u +%Y-%m-%dT%H:%MZ)" || { echo "няма нищо ново"; exit 0; }
+          for i in 1 2 3; do git push -q origin archive-taf && break; git pull -q --rebase origin archive-taf; done
