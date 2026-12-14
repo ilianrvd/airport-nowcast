@@ -1,0 +1,18 @@
+{
+ "generated_at": "2026-12-14T17:05:46Z",
+ "source": "OGIMET (www.ogimet.com), display_metars2.php tipo=FT",
+ "stations": [
+  "LBSF",
+  "LBBG",
+  "LBWN",
+  "LBPD",
+  "LBGO"
+ ],
+ "start": "2026-10-28",
+ "last_fetch": [
+  "2026-10-28",
+  "2026-12-14"
+ ],
+ "failed": [],
+ "status": "research, not for operational use"
+}
