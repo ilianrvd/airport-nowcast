@@ -34,7 +34,7 @@ HORIZON_H = 12
 # ------------------------------------------------------------
 METAR = {
     "url": "https://aviationweather.gov/api/data/metar",
-    "hours": 3,          # колко часа назад (последните 2–3 съобщения + SPECI)
+    "hours": 4,          # колко часа назад (до 15.12.2026: 3; 4 → METAR от t0 − 3 ч за модел A в сянка)
     "stale_min": 60,     # METAR по-стар от това → само модели, с флаг
     # Резерва: когато AWC не върне нищо за летище или и вторият опит е по-стар от late_min.
     # 06.12.2026 (Илиан): OGIMET (друг доставчик) вместо obs/metar_latest.json на nowcasting-public,
@@ -107,6 +107,7 @@ OPEN_METEO = {
                 "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m",
                 "visibility", "cloud_cover", "cloud_cover_low",
                 "weather_code", "precipitation", "snowfall",
+                "boundary_layer_height",   # модел A (етап 2) в сянка
             ],   # ecmwf_ifs в Open-Meteo не дава вятър по нива → 925/850 от ICON и GFS
         },
         "gfs": {
@@ -457,4 +458,12 @@ FOG_SCENARIO = {
     "signs_to_fog_h": 1.5,    # BR / < 5000 m → мъгла обикновено след ~1,5 ч (проба 09.12); изпреварва, ако е > 1 ч преди X
     "max_fog_h": 18,          # след началото: следим мъглата до разсейване (2 поредни METAR без мъгла) или 18 ч
     "state_file": os.path.join(CACHE_DIR, "fog_scenarios_state.json"),
+}
+
+
+# Етап 2, модел A за видимост/мъгла: само в сянка (Илиан 15.12.2026). Записва се в table.json
+# (airports.<ICAO>.shadow_vis), таблицата не го ползва. Модел: tools/stage2_vis_fit.py върху минали зими.
+STAGE2_VIS = {
+    "shadow": True,
+    "model": os.path.join(BASE_DIR, "config", "model_a_vis.json"),
 }
