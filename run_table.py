@@ -20,7 +20,7 @@ from src.process.phase_cols import compute as phase_cols, apply_phase_to_wx
 from src.process.visibility import compute as visibility
 from src.process.cloud import compute as cloud
 from src.process import fog_scenario as fs
-from src.stage2 import shadow_vis
+from src.stage2 import shadow_cig, shadow_vis
 
 
 def _metars(raw_list):
@@ -116,6 +116,12 @@ def build(inp, icon, now, icaos):
                                                      S.STAGE2_VIS["model"])
             except Exception as e:   # never break the table
                 a["shadow_vis"] = {"error": f"{type(e).__name__}: {e}"}
+        if S.STAGE2_CIG.get("shadow"):
+            try:
+                a["shadow_cig"] = shadow_cig.compute(icao, metars, models.get("icon"), inp.get("ifs"), a["cols"], S,
+                                                     S.STAGE2_CIG["model"])
+            except Exception as e:   # never break the table
+                a["shadow_cig"] = {"error": f"{type(e).__name__}: {e}"}
         a["fog_model"] = None if not fog_ok else {
             "init": fog.get("init"), "summary": fog_ap.get("summary"), "flags": fog_ap.get("flags")}
         res["airports"][icao] = a

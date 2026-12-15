@@ -467,3 +467,10 @@ STAGE2_VIS = {
     "shadow": True,
     "model": os.path.join(BASE_DIR, "config", "model_a_vis.json"),
 }
+
+# Етап 2, модел за тавана P(< 200 … 3000 ft): само в сянка (Илиан 15.12.2026). Записва се в table.json
+# (airports.<ICAO>.shadow_cig), таблицата не го ползва. Модел: tools/stage2_cig_fit.py върху минали зими.
+STAGE2_CIG = {
+    "shadow": True,
+    "model": os.path.join(BASE_DIR, "config", "model_a_cig.json"),
+}
