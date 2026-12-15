@@ -50,7 +50,8 @@ def test_shape_and_monotonic():
 def test_fog_now_vs_dry():
     fog = SV.compute("LBSF", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"])
     dry = SV.compute("LBSF", METARS_DRY, _icon(), _ifs(30000, 60.0), _cols(), S, S.STAGE2_VIS["model"])
-    assert fog["cols"][0]["p_lt1000"] >= 50 > 5 >= dry["cols"][0]["p_lt1000"]
+    assert fog["cols"][0]["p_lt1000"] >= 30 > 5 >= dry["cols"][0]["p_lt1000"]
+    assert fog["cols"][0]["p_lt2000"] >= 60
 
 
 def test_missing_inputs_filled_and_listed():

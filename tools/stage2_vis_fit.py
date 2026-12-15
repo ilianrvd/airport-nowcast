@@ -1,8 +1,8 @@
 """
 Model A for visibility / fog: fit and leave-one-winter-out check (stage 2, docs/plan.md)
 ========================================================================================
-Reads the training set of tools/stage2_vis_dataset.py, fits one ordinal logistic model (thresholds
-200 ... 8000 m) on all airports and checks it on the winter left out, against persistence (METAR at t0).
+Reads the training set of tools/stage2_vis_dataset.py, fits one logistic model per threshold
+(200 ... 8000 m, src/stage2/thresholds.py) on all airports and checks it on the winter left out, against persistence (METAR at t0).
 Scores for P(< 1000 m) and P(< 2000 m) by lead: Brier, BSS vs persistence (95 % bootstrap over days),
 reliability, POD / FAR / CSI at 30 % and 60 %.
 
@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from src.stage2 import ordinal
+from src.stage2 import thresholds as TH
 from src.stage2 import vis_features as VF
 
 LEAD_GROUPS = {"0.5–2 ч": (0.5, 1, 2), "3–6 ч": (3, 4, 6), "9–12 ч": (9, 12), "всички": (0.5, 1, 2, 3, 4, 6, 9, 12)}
@@ -38,6 +38,10 @@ def prep(d, feats, stats=None):
     Xf = X.fillna(pd.Series(stats["median"]))
     Z = (Xf - pd.Series(stats["mean"])) / pd.Series(stats["std"])
     return Z.values, stats
+
+
+def lv0_filled(d, stats):
+    return d["lv0"].astype(float).fillna(stats["median"]["lv0"]).values
 
 
 def boot_bss(days, p, o, pers, n=1000, seed=1):
@@ -90,32 +94,32 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--l2", type=float, default=1e-3)
+    ap.add_argument("--l2", type=float, default=1e-5)   # 1e-3 shrank the persistence terms (15.12)
     ap.add_argument("--features", nargs="*", default=None)
     args = ap.parse_args()
     feats = args.features or VF.FEATURES
     d = pd.read_csv(args.data)
     os.makedirs(args.out, exist_ok=True)
-    K = len(VF.THRESHOLDS_M) + 1
     report = {"features": feats, "rows": int(len(d)), "winters": d.groupby("winter").size().to_dict(), "checks": {}}
     for test in ("2024/25", "2025/26"):
         tr, te = d[d["winter"] != test], d[d["winter"] == test]
         Xtr, st = prep(tr, feats)
-        m = ordinal.fit(Xtr, tr["cls"].values, K, l2=args.l2)
+        pt = TH.fit(Xtr, lv0_filled(tr, st), tr["lead"].values, tr["vis_obs"].values, VF.THRESHOLDS_M, l2=args.l2)
         Xte, _ = prep(te, feats, st)
-        C = ordinal.predict_cum(Xte, m)
+        C = TH.predict(Xte, lv0_filled(te, st), te["lead"].values, {"thresholds_m": VF.THRESHOLDS_M, "per_threshold": pt})
         report["checks"].update(evaluate(te.reset_index(drop=True), C, f"проверка {test}"))
-        print("fitted without", test, "converged", m["converged"], flush=True)
+        print("fitted without", test, "converged", all(m["converged"] for m in pt), flush=True)
     X, st = prep(d, feats)
-    m = ordinal.fit(X, d["cls"].values, K, l2=args.l2)
+    pt = TH.fit(X, lv0_filled(d, st), d["lead"].values, d["vis_obs"].values, VF.THRESHOLDS_M, l2=args.l2)
     model = {"name": "model_a_vis", "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
              "thresholds_m": VF.THRESHOLDS_M, "features": feats, "scaling": st,
-             "beta": [float(b) for b in m["beta"]], "theta": [float(t) for t in m["theta"]],
+             "kind": "per_threshold", "extra_features": TH.EXTRA, "per_threshold": pt,
              "train": {"winters": sorted(d["winter"].unique().tolist()), "rows": int(len(d))},
              "source": "fogNowcast archive-metar (IEM) and archive-openmeteo (Open-Meteo, CC BY 4.0)",
              "status": "research, not for operational use"}
     json.dump(model, open(os.path.join(args.out, "model_a_vis.json"), "w"), ensure_ascii=False, indent=1)
-    report["coefficients"] = dict(zip(feats, [round(float(b), 3) for b in m["beta"]]))
+    i1000 = VF.THRESHOLDS_M.index(1000)
+    report["coefficients"] = dict(zip(feats + TH.EXTRA, [round(float(b), 3) for b in pt[i1000]["beta"]]))
     json.dump(report, open(os.path.join(args.out, "report.json"), "w"), ensure_ascii=False, indent=1)
     # short markdown
     f2 = lambda x: "—" if x is None else f"{x:.2f}"
@@ -127,7 +131,7 @@ def main():
         b = s["bss_pers"]
         lines.append(f"| {lab} | {thr} | {apn} | {lg} | {s['n']} | {s['events']} | {f2(b[0])} ({f2(b[1])}…{f2(b[2])}) | "
                      f"{f2(s['30']['CSI'])} | {f2(s['60']['CSI'])} | {f2(s['pers_CSI'])} |")
-    lines += ["", "Коефициенти (стандартизирани; + = по-висока видимост):", ""]
+    lines += ["", "Коефициенти за прага 1000 m (стандартизирани; + = по-висока видимост):", ""]
     lines += [f"- `{k}`: {v:+.3f}" for k, v in report["coefficients"].items()]
     open(os.path.join(args.out, "report.md"), "w").write("\n".join(lines) + "\n")
     print("done")

@@ -13,7 +13,7 @@ import datetime as dt
 
 import numpy as np
 
-from . import ordinal
+from . import thresholds as TH
 from . import vis_features as VF
 
 UTC = dt.timezone.utc
@@ -104,14 +104,16 @@ def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
             continue
         x = VF.features(icao, ap["lat"], ap["lon"], tv, lead, md0, md2, _ifs_at(ifs_inp, icao, tv.timestamp()),
                         i0, c0, metar_3h=md3)
-        row = []
+        row, raw = [], {}
         for f in feats:
             v = x.get(f)
             if v is None:
                 missing.add(f)
                 v = st["median"][f]
+            raw[f] = v
             row.append((v - st["mean"][f]) / st["std"][f])
-        cum = ordinal.predict_cum(np.array([row]), model)[0]
+        lv0 = raw.get("lv0", st["median"]["lv0"])
+        cum = TH.predict(np.array([row]), [lv0], [lead], model)[0]
         out_cols.append({"time": c["time"], "lead_h": round(lead, 2),
                          **{f"p_lt{t}": round(100 * float(p)) for t, p in zip(model["thresholds_m"], cum)}})
     return {"model": model.get("name"), "model_created": model.get("created"), "t0": t0.isoformat(),
