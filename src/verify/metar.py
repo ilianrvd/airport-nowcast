@@ -63,6 +63,7 @@ def parse_row(r):
         "vrb_calm": wkt is not None and wdir is None,
         "precip": has_precip(r.get("wx") or ""),
         "wx": r.get("wx") or "",
+        "qnh": _f(r.get("qnh_hpa")),
     }
 
 
