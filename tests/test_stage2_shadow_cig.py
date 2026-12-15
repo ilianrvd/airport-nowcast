@@ -71,3 +71,10 @@ def test_no_metar():
 
 def test_classes():
     assert CF.cig_class(150) == 0 and CF.cig_class(1200) == 3 and CF.cig_class(None) == 5
+
+
+def test_value_in_shadow():
+    low = SC.compute("LBSF", LOW, _icon(), _ifs(800), _cols(), S, MODEL)
+    high = SC.compute("LBSF", HIGH, _icon(), _ifs(30000, 60.0, 0.0), _cols(), S, MODEL)
+    assert low["cols"][0]["cig_ft"] is not None and low["cols"][0]["cig_ft"] <= 500
+    assert high["cols"][0]["cig_ft"] is None

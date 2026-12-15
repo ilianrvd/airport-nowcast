@@ -10,6 +10,7 @@ import json
 import numpy as np
 
 from . import cig_features as CF
+from . import curve_value as CV
 from . import shadow_vis as SVIS
 from . import thresholds as TH
 
@@ -68,6 +69,7 @@ def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
             row.append((v - st["mean"][f]) / st["std"][f])
         cum = TH.predict(np.array([row]), [lc0], [lead], pred_model)[0]
         out_cols.append({"time": c["time"], "lead_h": round(lead, 2),
-                         **{f"p_lt{t}ft": round(100 * float(p)) for t, p in zip(model["thresholds_ft"], cum)}})
+                         **{f"p_lt{t}ft": round(100 * float(p)) for t, p in zip(model["thresholds_ft"], cum)},
+                         **CV.cig_value(model["thresholds_ft"], [float(p) for p in cum])})
     return {"model": model.get("name"), "model_created": model.get("created"), "t0": t0.isoformat(),
             "missing": sorted(missing), "cols": out_cols}

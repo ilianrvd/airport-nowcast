@@ -14,6 +14,7 @@ import datetime as dt
 import numpy as np
 
 from . import thresholds as TH
+from . import curve_value as CV
 from . import vis_features as VF
 
 UTC = dt.timezone.utc
@@ -115,6 +116,7 @@ def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
         lv0 = raw.get("lv0", st["median"]["lv0"])
         cum = TH.predict(np.array([row]), [lv0], [lead], model)[0]
         out_cols.append({"time": c["time"], "lead_h": round(lead, 2),
-                         **{f"p_lt{t}": round(100 * float(p)) for t, p in zip(model["thresholds_m"], cum)}})
+                         **{f"p_lt{t}": round(100 * float(p)) for t, p in zip(model["thresholds_m"], cum)},
+                         **CV.vis_value(model["thresholds_m"], [float(p) for p in cum])})
     return {"model": model.get("name"), "model_created": model.get("created"), "t0": t0.isoformat(),
             "missing": sorted(missing), "cols": out_cols}

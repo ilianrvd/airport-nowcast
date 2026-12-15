@@ -62,3 +62,10 @@ def test_missing_inputs_filled_and_listed():
 
 def test_no_metar():
     assert SV.compute("LBSF", [], None, None, _cols(), S, S.STAGE2_VIS["model"]) is None
+
+
+def test_value_in_shadow():
+    fog = SV.compute("LBSF", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"])
+    dry = SV.compute("LBSF", METARS_DRY, _icon(), _ifs(30000, 60.0), _cols(), S, S.STAGE2_VIS["model"])
+    assert fog["cols"][0]["vis_m"] < 2000 and fog["cols"][0]["vis_wx"] in ("FG", "BR")
+    assert dry["cols"][0]["vis_m"] == 9999
