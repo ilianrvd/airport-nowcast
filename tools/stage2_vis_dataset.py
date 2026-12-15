@@ -105,7 +105,7 @@ def main():
             ap_ = S.AIRPORTS[icao]
             runs = load_ifs_runs(args.om, icao)
             run_list = sorted(runs)
-            icon = load_hourly(args.om, "icon_eu", icao, ("t", "t_925", "wind_kt_925"))
+            icon = load_hourly(args.om, "icon_eu", icao, ("t", "t_925", "t_850"))
             t0 = t_from
             while t0 < t_to:
                 t0n = t0
@@ -116,6 +116,7 @@ def main():
                 if m0 is None or m0.get("vis") is None:
                     continue
                 m2 = obs.get((icao, t0n - dt.timedelta(hours=2)))
+                m3 = obs.get((icao, t0n - dt.timedelta(hours=3)))
                 k = bisect.bisect_right(run_list, t0n - dt.timedelta(hours=VF.IFS_DELAY_H)) - 1
                 if k < 0:
                     continue
@@ -131,7 +132,7 @@ def main():
                     iv = interp(run, tv.timestamp())
                     if iv is None:
                         continue
-                    x = VF.features(icao, ap_["lat"], ap_["lon"], tv, lead, m0, m2, iv, i0, c0)
+                    x = VF.features(icao, ap_["lat"], ap_["lon"], tv, lead, m0, m2, iv, i0, c0, metar_3h=m3)
                     w.writerow([icao, t0n.isoformat(), lead, tv.isoformat(), f"{winter}/{(winter + 1) % 100:02d}",
                                 int(ob["vis"]), VF.vis_class(ob["vis"]), int(bool(ob.get("fog")))]
                                + ["" if x[f] is None else round(x[f], 4) for f in VF.FEATURES])

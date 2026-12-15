@@ -25,4 +25,5 @@ def test_features_missing_inputs_are_none():
                     {"vis": 4300, "t": -2, "td": -2, "wkt": 6, "ceil": 2300}, None, None, None, None)
     assert set(x) == set(VF.FEATURES)
     assert x["dd0"] == 0 and x["dd_tr"] is None and x["lvis_ifs"] is None and x["g_LBSF"] == 1.0
+    assert x["cool3"] is None and x["inv850"] is None
     assert abs(x["lv0"] - math.log(4300)) < 1e-9
