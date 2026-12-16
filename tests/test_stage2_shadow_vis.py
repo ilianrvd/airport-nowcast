@@ -39,8 +39,11 @@ METARS_FOG = [_metar(0, 600, -2, -2), _metar(0.5, 900, -2, -2), _metar(2, 3000, 
 METARS_DRY = [_metar(0, 9999, 8, -6), _metar(0.5, 9999, 8, -6), _metar(2, 9999, 9, -6), _metar(3, 9999, 10, -6)]
 
 
+SYNOP = {"15614": [{"time": (T0 - dt.timedelta(hours=1)).isoformat(), "vis_m": 2000}]}
+
+
 def test_shape_and_monotonic():
-    out = SV.compute("LBSF", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"])
+    out = SV.compute("LBSF", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"], synop=SYNOP)
     assert out["t0"] == T0.isoformat() and out["missing"] == []
     assert 0 < out["cols"][0]["lead_h"] <= 0.5 and out["cols"][-1]["lead_h"] <= SV.MAX_LEAD_H
     for c in out["cols"]:
@@ -70,3 +73,18 @@ def test_value_in_shadow():
     dry = SV.compute("LBSF", METARS_DRY, _icon(), _ifs(30000, 60.0), _cols(), S, S.STAGE2_VIS["model"])
     assert fog["cols"][0]["vis_m"] < 2000 and fog["cols"][0]["vis_wx"] in ("FG", "BR")
     assert dry["cols"][0]["vis_m"] == 9999
+
+
+def test_city_synop_missing_is_reported_only_for_lbsf():
+    out = SV.compute("LBSF", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"])
+    assert out["missing"] == ["s_lvis_city"]
+    out = SV.compute("LBGO", METARS_FOG, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"])
+    assert "s_lvis_city" not in (out or {}).get("missing", [])
+
+
+def test_city_fog_raises_p1000():
+    lo = SV.compute("LBSF", METARS_DRY, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"],
+                    synop={"15614": [{"time": (T0 - dt.timedelta(hours=1)).isoformat(), "vis_m": 9000}]})
+    hi = SV.compute("LBSF", METARS_DRY, _icon(), _ifs(800), _cols(), S, S.STAGE2_VIS["model"],
+                    synop={"15614": [{"time": (T0 - dt.timedelta(hours=1)).isoformat(), "vis_m": 300}]})
+    assert hi["cols"][1]["p_lt1000"] >= lo["cols"][1]["p_lt1000"]

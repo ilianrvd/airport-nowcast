@@ -431,9 +431,10 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 ICON_CELLS_FILE = os.path.join(BASE_DIR, "config", "icon_cells.json")
 
 
-# SYNOP от планински станции — само архив (22.11.2026): пориви/WS/фьон в LBSF и проектът за вятъра
-SYNOP = {"url": "https://www.ogimet.com/cgi-bin/getsynop", "stations": ["15613"],   # 15613 — Черни връх (2290 m)
-         "hours": 3, "timeout": 20}
+# SYNOP (22.11.2026): Черни връх — само архив: пориви/WS/фьон в LBSF и проектът за вятъра
+# 15614 (16.12.2026): видимостта в града е предиктор на модел A за LBSF (STAGE2_VIS["synop_city"])
+SYNOP = {"url": "https://www.ogimet.com/cgi-bin/getsynop", "stations": ["15613", "15614"],   # 15613 — Черни връх (2290 m), 15614 — София НИМХ
+         "hours": 4, "timeout": 20}
 
 # MultiConvect (отделен проект) — категории за конвекция около летищата, 0–48 h; само архив (23.11.2026)
 MULTICONVECT = {"url": "https://ilianrvd.github.io/multiconvect/airports.json", "timeout": 20,
@@ -467,6 +468,9 @@ FOG_SCENARIO = {
 STAGE2_VIS = {
     "shadow": True,
     "model": os.path.join(BASE_DIR, "config", "model_a_vis.json"),
+    # SYNOP station whose visibility is a predictor (16.12.2026, LBSF only); last report <= max age before t0
+    "synop_city": {"LBSF": "15614"},
+    "synop_max_age_h": 4,
 }
 
 # Етап 2, модел за тавана P(< 200 … 3000 ft): само в сянка (Илиан 15.12.2026). Записва се в table.json

@@ -85,7 +85,26 @@ def _icon_at(ic, ts):
     return {k: (None if not np.isfinite(v) else float(v)) for k, v in out.items()}
 
 
-def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
+def _city_vis(synop, icao, t0, settings):
+    """Visibility (m) of the city SYNOP for icao: last report at or before t0, not older than the max age."""
+    cfg = getattr(settings, "STAGE2_VIS", {})
+    st = cfg.get("synop_city", {}).get(icao)
+    if not st or not synop:
+        return None
+    best = None
+    for o in synop.get(st) or []:
+        try:
+            t = dt.datetime.fromisoformat(o["time"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if o.get("vis_m") is None or t > t0 or (t0 - t).total_seconds() > 3600 * cfg.get("synop_max_age_h", 4):
+            continue
+        if best is None or t > best[0]:
+            best = (t, o["vis_m"])
+    return None if best is None else best[1]
+
+
+def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path, synop=None):
     """Dict for table.json, or None (stale METAR / no model)."""
     if not metars or metars[0].get("time") is None:
         return None
@@ -98,6 +117,7 @@ def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
     md3 = _metar_dict(_metar_near(metars, t0 - dt.timedelta(hours=3)))
     i0 = _ifs_at(ifs_inp, icao, t0.timestamp())
     c0 = _icon_at(icon_series, t0.timestamp())
+    cv = _city_vis(synop, icao, t0, settings)
     feats, st = model["features"], model["scaling"]
     out_cols, missing = [], set()
     for c in cols:
@@ -106,7 +126,7 @@ def compute(icao, metars, icon_series, ifs_inp, cols, settings, model_path):
         if lead <= 0 or lead > MAX_LEAD_H:
             continue
         x = VF.features(icao, ap["lat"], ap["lon"], tv, lead, md0, md2, _ifs_at(ifs_inp, icao, tv.timestamp()),
-                        i0, c0, metar_3h=md3)
+                        i0, c0, metar_3h=md3, city_vis_m=cv)
         row, raw = [], {}
         for f in feats:
             v = x.get(f)
