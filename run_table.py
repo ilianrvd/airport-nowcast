@@ -113,7 +113,7 @@ def build(inp, icon, now, icaos):
         if S.STAGE2_VIS.get("shadow"):
             try:
                 a["shadow_vis"] = shadow_vis.compute(icao, metars, models.get("icon"), inp.get("ifs"), a["cols"], S,
-                                                     S.STAGE2_VIS["model"])
+                                                     S.STAGE2_VIS["model"], synop=inp.get("synop"))
             except Exception as e:   # never break the table
                 a["shadow_vis"] = {"error": f"{type(e).__name__}: {e}"}
         if S.STAGE2_CIG.get("shadow"):

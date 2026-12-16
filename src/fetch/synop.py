@@ -1,8 +1,8 @@
-"""SYNOP от планински станции (Черни връх, 15613) — само за архива.
+"""SYNOP: Черни връх (15613) — само за архива; София НИМХ (15614) — видимост в града за модел A (LBSF).
 
-Нужен за пориви, WS и фьон в София и за отделния проект за вятъра (0–3 ч).
+Черни връх е нужен за пориви, WS и фьон в София и за отделния проект за вятъра (0–3 ч).
 Източник: Ogimet getsynop (CSV: станция,год,мес,ден,час,мин,текст). Една заявка на пускане.
-Разчитат се само вятър (посока, скорост, порив 910/911), T и Td; суровият текст се пази.
+Разчитат се видимост, вятър (посока, скорост, порив 910/911), T и Td; суровият текст се пази.
 """
 import datetime as dt
 import logging
@@ -13,10 +13,26 @@ logger = logging.getLogger(__name__)
 MS2KT = 1.94384
 
 
+def vis_code(vv):
+    """WMO code table 4377 (VV) -> metres, None if missing."""
+    if not vv.isdigit():
+        return None
+    v = int(vv)
+    if v <= 50:
+        return v * 100
+    if 56 <= v <= 80:
+        return (v - 50) * 1000
+    if 81 <= v <= 88:
+        return (30 + (v - 80) * 5) * 1000
+    if v == 89:
+        return 75000
+    return {90: 25, 91: 50, 92: 200, 93: 500, 94: 1000, 95: 2000, 96: 4000, 97: 10000, 98: 20000, 99: 50000}.get(v)
+
+
 def decode(raw):
-    """Минимално разчитане на FM-12 SYNOP. Връща dict с wind_dir, wind_kt, gust_kt, temp_c, dew_c."""
+    """Минимално разчитане на FM-12 SYNOP. Връща dict с vis_m, wind_dir, wind_kt, gust_kt, temp_c, dew_c."""
     g = raw.replace("=", " ").split()
-    out = {"wind_dir": None, "wind_kt": None, "gust_kt": None, "temp_c": None, "dew_c": None}
+    out = {"vis_m": None, "wind_dir": None, "wind_kt": None, "gust_kt": None, "temp_c": None, "dew_c": None}
     try:
         k = g.index("AAXX")
     except ValueError:
@@ -26,6 +42,8 @@ def decode(raw):
     iw = g[k + 1][-1]
     f = 1.0 if iw in ("3", "4") else MS2KT          # 3/4 — възли; 0/1 — m/s
     i = k + 4                                       # iRiXhVV е k+3, Nddff е k+4
+    if len(g[k + 3]) == 5:
+        out["vis_m"] = vis_code(g[k + 3][3:5])
     nddff = g[i]
     if len(nddff) == 5 and nddff[1:].isdigit():
         dd, ff = int(nddff[1:3]), int(nddff[3:5])

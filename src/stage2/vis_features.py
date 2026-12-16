@@ -4,6 +4,7 @@ The same functions serve the training set (archives) and, later, the shadow run 
 model sees the same numbers in both. Inputs are plain dicts; None = missing.
 
   metar0, metar_2h, metar_3h : METAR at t0, 2 h and 3 h before {"vis", "t", "td", "wkt", "ceil", "qnh"}
+  city_vis_m       : visibility of the city SYNOP (LBSF: Sofia 15614) last available before t0, or None
   ifs_valid        : IFS run (available at t0) at the valid time {"vis_m", "rh", "cc_low", "blh_m", "wind_kt", "t", "td",
                      "cc", "cc_mid", "cc_high"} (cloud cover %)
   ifs_t0           : the same run at t0 {"t", "td", "cc"}
@@ -52,6 +53,7 @@ FEATURES = [
     "ccmh_ifs_n",   # max(IFS mid, high cloud) at night, 0-1
     "ccl_ifs_n",    # IFS low cloud at night, 0-1
     "clear_ifs",    # IFS total cloud at t0 minus at the valid time (> 0 = clearing)
+    "s_lvis_city",  # LBSF: ln(visibility of Sofia SYNOP 15614 / 10 km), 0 elsewhere (16.12.2026)
 ]
 # The live IFS input of the table has no boundary layer height (14.12.2026): variant for the check on this winter.
 FEATURES_NO_BLH = [f for f in FEATURES if f != "lblh_ifs"]
@@ -87,7 +89,20 @@ def _ln(x, cap=None, floor=1.0):
     return math.log(max(x, floor))
 
 
-def features(icao, lat, lon, t_valid, lead_h, metar0, metar_2h, ifs_valid, ifs_t0, icon_t0, metar_3h=None):
+CITY_SYNOP = {"LBSF"}      # airports with a city SYNOP predictor (16.12.2026)
+
+
+def city_lvis(icao, vis_m):
+    """ln(vis/10 km), capped to [ln(0.01), 0]; 0 for airports without a city SYNOP, None if missing."""
+    if icao not in CITY_SYNOP:
+        return 0.0
+    if vis_m is None:
+        return None
+    return math.log(min(max(vis_m, 100.0), 10000.0) / 10000.0)
+
+
+def features(icao, lat, lon, t_valid, lead_h, metar0, metar_2h, ifs_valid, ifs_t0, icon_t0, metar_3h=None,
+             city_vis_m=None):
     """Dict of FEATURES (None where an input is missing)."""
     m0, m2, m3 = metar0 or {}, metar_2h or {}, metar_3h or {}
     iv, i0, c0 = ifs_valid or {}, ifs_t0 or {}, icon_t0 or {}
@@ -128,6 +143,7 @@ def features(icao, lat, lon, t_valid, lead_h, metar0, metar_2h, ifs_valid, ifs_t
         "dqnh3": None if m0.get("qnh") is None or m3.get("qnh") is None else m0["qnh"] - m3["qnh"],
         "hr_s": math.sin(2 * math.pi * hr / 24.0),
         "hr_c": math.cos(2 * math.pi * hr / 24.0),
+        "s_lvis_city": city_lvis(icao, city_vis_m),
         "cc_ifs": ccv,
         "cc_ifs_n": None if ccv is None else ccv * night,
         "ccmh_ifs_n": None if ccm is None or cch is None else max(ccm, cch) * night,
