@@ -108,6 +108,7 @@ OPEN_METEO = {
                 "visibility", "cloud_cover", "cloud_cover_low",
                 "weather_code", "precipitation", "snowfall",
                 "boundary_layer_height",   # модел A (етап 2) в сянка
+                "cloud_cover_mid", "cloud_cover_high",   # модел A: облачност нощем (16.12.2026)
             ],   # ecmwf_ifs в Open-Meteo не дава вятър по нива → 925/850 от ICON и GFS
         },
         "gfs": {

@@ -47,7 +47,7 @@ def load_ifs_runs(om, icao):
             for r in csv.DictReader(f):
                 run = M.parse_t(r["run"])
                 runs[run][M.parse_t(r["time"]).timestamp()] = {k: _f(r.get(k)) for k in
-                                                                ("vis_m", "rh", "cc_low", "blh_m", "wind_kt", "t", "td")}
+                                                                ("vis_m", "rh", "cc_low", "blh_m", "wind_kt", "t", "td", "cc", "cc_mid", "cc_high")}
     return runs
 
 

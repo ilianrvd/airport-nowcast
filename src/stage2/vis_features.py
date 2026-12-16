@@ -4,14 +4,17 @@ The same functions serve the training set (archives) and, later, the shadow run 
 model sees the same numbers in both. Inputs are plain dicts; None = missing.
 
   metar0, metar_2h, metar_3h : METAR at t0, 2 h and 3 h before {"vis", "t", "td", "wkt", "ceil", "qnh"}
-  ifs_valid        : IFS run (available at t0) at the valid time {"vis_m", "rh", "cc_low", "blh_m", "wind_kt", "t", "td"}
-  ifs_t0           : the same run at t0 {"t", "td"}
+  ifs_valid        : IFS run (available at t0) at the valid time {"vis_m", "rh", "cc_low", "blh_m", "wind_kt", "t", "td",
+                     "cc", "cc_mid", "cc_high"} (cloud cover %)
+  ifs_t0           : the same run at t0 {"t", "td", "cc"}
   icon_t0          : ICON-EU at t0 {"t", "t_925", "t_850"}
 
 Set chosen on 15.12.2026 (leave-one-winter-out probe of Ilian's list, reports/2026-12-14-stage2-model-a/
 predictors-2026-12-15/ in the portal project files): added T850 - T2m, 3 h cooling, QNH and its 3 h tendency, hour
 (sin/cos, instead of the solar elevation); not helping: u/v wind, lagged visibility 3/6/24 h, precipitation in 24 h,
 850 hPa - surface shear, ICON wind 925, IFS wind and low cloud; season (sin/cos of the day) overfits on two winters.
+16.12.2026 (Ilian): + IFS cloud cover (total, mid/high and low at night, clearing since t0). IFS is the best of IFS / ICON /
+ALADIN for clear sky against METAR this winter (AUC 0.80 / 0.78 / 0.79, LBSF at night 0.77 / 0.71 / 0.68).
 """
 import math
 import datetime as dt
@@ -44,6 +47,11 @@ FEATURES = [
     "qnh0",         # QNH now, hPa
     "dqnh3",        # QNH now minus 3 h ago
     "hr_s", "hr_c", # hour of the valid time, sin / cos
+    "cc_ifs",       # IFS total cloud cover at the valid time, 0-1
+    "cc_ifs_n",     # cc_ifs at night (valid hour outside 07-15 UTC)
+    "ccmh_ifs_n",   # max(IFS mid, high cloud) at night, 0-1
+    "ccl_ifs_n",    # IFS low cloud at night, 0-1
+    "clear_ifs",    # IFS total cloud at t0 minus at the valid time (> 0 = clearing)
 ]
 # The live IFS input of the table has no boundary layer height (14.12.2026): variant for the check on this winter.
 FEATURES_NO_BLH = [f for f in FEATURES if f != "lblh_ifs"]
@@ -94,6 +102,9 @@ def features(icao, lat, lon, t_valid, lead_h, metar0, metar_2h, ifs_valid, ifs_t
         inv8 = None if c0.get("t_850") is None else c0["t_850"] - c0["t"]
     hr = t_valid.hour + t_valid.minute / 60.0
     dd_i0 = dd(i0)
+    night = 0.0 if 7 <= t_valid.hour <= 15 else 1.0
+    pc = lambda v: None if v is None else v / 100.0
+    ccv, ccm, cch, ccl, cc0 = pc(iv.get("cc")), pc(iv.get("cc_mid")), pc(iv.get("cc_high")), pc(iv.get("cc_low")), pc(i0.get("cc"))
     return {
         "lv0": lv0,
         "lv0_lead": None if lv0 is None else lv0 * ll,
@@ -117,4 +128,9 @@ def features(icao, lat, lon, t_valid, lead_h, metar0, metar_2h, ifs_valid, ifs_t
         "dqnh3": None if m0.get("qnh") is None or m3.get("qnh") is None else m0["qnh"] - m3["qnh"],
         "hr_s": math.sin(2 * math.pi * hr / 24.0),
         "hr_c": math.cos(2 * math.pi * hr / 24.0),
+        "cc_ifs": ccv,
+        "cc_ifs_n": None if ccv is None else ccv * night,
+        "ccmh_ifs_n": None if ccm is None or cch is None else max(ccm, cch) * night,
+        "ccl_ifs_n": None if ccl is None else ccl * night,
+        "clear_ifs": None if ccv is None or cc0 is None else cc0 - ccv,
     }

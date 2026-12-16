@@ -21,7 +21,8 @@ def _ifs(vis, rh=95.0):
     n = len(times)
     return {"times": times, "airports": {"LBSF": {
         "visibility": [vis] * n, "relative_humidity_2m": [rh] * n, "boundary_layer_height": [80.0] * n,
-        "temperature_2m": [-2.0] * n, "dew_point_2m": [-2.5] * n}}}
+        "temperature_2m": [-2.0] * n, "dew_point_2m": [-2.5] * n, "cloud_cover": [10.0] * n,
+        "cloud_cover_low": [5.0] * n, "cloud_cover_mid": [0.0] * n, "cloud_cover_high": [10.0] * n}}}
 
 
 def _icon():
