@@ -69,7 +69,9 @@ def _ifs_at(ifs_inp, icao, ts):
     times = np.array([dt.datetime.fromisoformat(s).timestamp() for s in ifs_inp["times"]])
     g = lambda k, log=False: _interp(times, a.get(k), ts, log)
     return {"vis_m": g("visibility", True), "rh": g("relative_humidity_2m"),
-            "blh_m": g("boundary_layer_height", True), "t": g("temperature_2m"), "td": g("dew_point_2m")}
+            "blh_m": g("boundary_layer_height", True), "t": g("temperature_2m"), "td": g("dew_point_2m"),
+            "cc": g("cloud_cover"), "cc_mid": g("cloud_cover_mid"), "cc_high": g("cloud_cover_high"),
+            "cc_low": g("cloud_cover_low")}
 
 
 def _icon_at(ic, ts):
