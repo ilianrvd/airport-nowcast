@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-15T00:32:23Z",
+ "generated_at": "2026-12-16T00:32:11Z",
  "source": "OGIMET (www.ogimet.com), display_metars2.php tipo=FT",
  "stations": [
   "LBSF",
@@ -11,7 +11,7 @@
  "start": "2026-10-28",
  "last_fetch": [
   "2026-12-01",
-  "2026-12-15"
+  "2026-12-16"
  ],
  "failed": [],
  "status": "research, not for operational use"
